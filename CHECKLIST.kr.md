@@ -598,3 +598,27 @@
 - [ ] 바다·따뜻한 바다·늪·강에서 바닥 보임과 색, 물가 경계, 물결 아래 바닥 일그러짐, 폭포, 비스듬한 시선을 비교한다.
 - [ ] `WATER_REFRACTION` 0/1, `WATER_REFLECTION_MODE` 0/1 조합과 FPS를 비교한다.
 - [ ] 깊은 물이 너무 밝거나 어두우면 `final.fsh`의 수심 흡수(`applyWaterDepthAbsorption`)와 중복되는지 확인하고 조정한다.
+
+### 3단계 - 반사 정리와 실제 광원 방향 반짝임
+
+근거: 안정 반사와 SSR 모두 반사량이 `intensity × mix(0.82, 1.0, fresnel)`로 시선 각도와 거의 무관했다. 그래서 2단계의 굴절 바닥이 내려다보는 시점에서도 반사에 덮였다. SSR은 0.48블록 고정 보폭 20단계로 48블록까지만 탐색했다. 물 패스의 하이라이트는 실제 태양이 아닌 고정된 view 공간 방향을 썼다.
+
+- [x] `lib/water_depth.glsl`: `getWaterReflectionAmount`(Schlick, F0 0.02, `intensity / 0.6` 배율)를 추가하고 `wet.glsl`의 안정 반사와 `ssr.glsl`의 두 반사 경로에 적용했다.
+- [x] `lib/ssr.glsl`: 24단계, 첫 보폭 0.3블록 × 1.18배 증가, 최대 96블록, 보폭 1.5배 hit 두께. 쓰이지 않게 된 `fresnel` 변수를 지웠다.
+- [x] `final.fsh`: `WATER_REFLECTION_MODE` 기본값을 1(SSR)로 바꾸고, `getShadowLightDirection()` 기반 해·달 반짝임(`getWaterSunGlint`)을 수평 수면에 더한다. 그림자, 비, 광원 고도(`getShadowLightFade`)로 감쇠한다.
+- [x] `gbuffers_water.fsh`: 고정 방향 하이라이트(`getWaterSpecular`)를 지웠다.
+- [x] README, CHANGELOG를 갱신했다.
+
+| 구분 | 방법 | 결과 | 비고 |
+|---|---|---|---|
+| 정적 검사 | 새 함수의 선언 위치와 include 순서(`water_depth.glsl` → `wet.glsl`·`ssr.glsl`, `shadows.glsl`·`lighting.glsl` → `final.fsh` 본문), 지운 함수·변수의 남은 사용처 없음, `pow` 입력이 음수가 아님, `git diff --check` | 통과 | - |
+| GPU 컴파일·링크 | - | 미실행 | 이 PC에 `glslangValidator` 없음 |
+| 실제 Iris 로딩 | 사용자가 `S-Shader-test.zip`으로 확인 | 문제 없음(사용자 보고) | 로그 원문은 기록되지 않음 |
+| 화면·성능 비교 | 사용자 확인 | 문제 없음(사용자 보고) | 장면별 결과와 FPS 수치는 기록되지 않음 |
+
+남은 확인:
+
+- [x] 게임에서 적용 상태를 사용자가 확인했다(2026-11-21).
+- [ ] 내려다볼 때 바닥, 비스듬할 때 반사가 보이는지, 먼 지형 반사와 화면 가장자리·물체 뒤 SSR 결함을 확인한다.
+- [ ] 해·달 반짝임의 크기와 밝기, 그림자 안에서 사라지는지 확인한다. 반짝임은 composite bloom 뒤에 더해져 bloom이 생기지 않는다.
+- [ ] SSR 단계 증가(20→24)에 따른 FPS를 비교한다.

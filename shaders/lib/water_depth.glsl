@@ -7,6 +7,14 @@ const float WATER_SHALLOW_REFLECTION = 0.25;
 const float WATER_DEEP_REFLECTION = 0.60;
 const float WATER_FALLBACK_ALPHA = 0.45;
 const float WATER_REFLECTION_REFERENCE = 0.60;
+const float WATER_F0 = 0.02; // water reflectance looking straight down
+
+// Schlick Fresnel: looking down shows the floor, grazing views mirror the sky.
+// At the default intensity (the reference) a grazing view reflects fully.
+float getWaterReflectionAmount(float cosTheta, float intensity) {
+    float fresnel = WATER_F0 + (1.0 - WATER_F0) * pow(1.0 - clamp(cosTheta, 0.0, 1.0), 5.0);
+    return clamp(fresnel * intensity / WATER_REFLECTION_REFERENCE, 0.0, 1.0);
+}
 
 #define WATER_REFRACTION 1 // Refracted floor with per-channel absorption; 0 = plain alpha blending [0 1]
 #define WATER_CLARITY 1.0 // How far light travels through water before it fades [0.5 0.75 1.0 1.25 1.5 2.0 3.0]

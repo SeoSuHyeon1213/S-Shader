@@ -455,7 +455,7 @@ vec3 applyWaterSurface(
     color = mix(color, mix(color * deepWaterTint, color * vec3(0.55, 0.72, 0.95), 0.38 + flow * 0.18), mask * waterfallMask * 0.34);
     vec3 stableReflection = mix(roughReflection, planarFallback * vec3(0.58, 0.76, 0.96), planarLuma * WATER_PLANAR_FALLBACK_STRENGTH * horizontalWater);
     vec3 skyMatchedReflection = mix(stableReflection, skyReflectionColor, fresnel * 0.42 + waterfallMask * 0.24);
-    float reflectionAmount = mask * intensity * mix(0.82, 1.0, fresnel) * horizontalWater;
+    float reflectionAmount = mask * getWaterReflectionAmount(abs(dot(waterNormal, viewToCamera)), intensity) * horizontalWater;
     color = mix(color, skyMatchedReflection, reflectionAmount);
     color += softReflection * mask * intensity * rainBoost * (0.018 + ripple * 0.010 + fresnel * 0.032) * horizontalWater;
     color += waterTint * mask * waterfallMask * (0.010 + flow * 0.012);

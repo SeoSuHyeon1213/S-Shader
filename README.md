@@ -49,7 +49,7 @@ S-Shader는 Iris/NeOculus 환경을 목표로 제작 중인 Minecraft 셰이더�
 - `SHADOW_MODE`: `0` = 고정 반경 Poisson PCF (기본값), `1` = 실험적 PCSS
 - `shadowDistance`: 그림자 투영 반경(블록). `32`, `48`, `64`, `96`, `128`, `160`(기본값), `192`, `256`, `320`, `384`, `512`. caster도 이 반경 안에서 렌더링하며 실제 범위는 게임 렌더 거리의 영향을 받습니다. 같은 해상도에서 거리를 늘리면 먼 그림자가 더 거칠어질 수 있습니다.
 - `shadowMapResolution`: 그림자 맵 해상도. `1024`, `2048`(기본값), `3072`, `4096`, `6144`, `8192`. 높은 값은 실험용이며 GPU 지원과 VRAM 여유가 필요합니다. 8192의 픽셀 수는 2048의 16배이므로 메모리·렌더링 비용이 크게 증가할 수 있습니다. 문제가 생기면 2048/4096으로 되돌립니다.
-- `WATER_REFLECTION_MODE`: `0` = 안정적인 sky/Fresnel 물 반사와 mirrored screen fallback (기본값), `1` = 안정 반사를 끄고 SSR 반사로 대체. SSR이 반사 대상을 찾지 못하거나 반사 방향이 화면 밖을 향하면 하늘 반사색을 사용합니다. 두 모드 모두 수평 수면에만 반사를 적용합니다.
+- `WATER_REFLECTION_MODE`: `0` = 안정적인 sky/Fresnel 물 반사와 mirrored screen fallback, `1` = 안정 반사를 끄고 SSR 반사로 대체(기본값). SSR이 반사 대상을 찾지 못하거나 반사 방향이 화면 밖을 향하면 하늘 반사색을 사용합니다. 두 모드 모두 수평 수면에만 반사를 적용합니다.
 - `ENABLE_CONTACT_SHADOWS`: 가까운 거리 screen-space contact shadow on/off
 - `ENABLE_NORMAL_FORM_LIGHTING`: normal buffer 기반 지형 입체 조명 on/off
 - `ENABLE_WET_GROUND_LAYER`: 비 오는 날 젖은 바닥 darkening/sheen layer on/off
@@ -78,7 +78,7 @@ S-Shader는 Iris/NeOculus 환경을 목표로 제작 중인 Minecraft 셰이더�
 - `WATER_CLARITY`: 물 맑기, `0.5`~`3.0`, 기본값 `1.0`. 클수록 빛이 더 깊이 들어가 바닥이 멀리까지 보입니다.
 - `WATER_REFRACTION_STRENGTH`: 물결에 의한 바닥 일그러짐 세기, `0.0`~`2.0`, 기본값 `1.0`
 - `WATER_WAVE_STRENGTH`: 물결 노멀 세기, `0.0`~`2.0`, 기본값 `1.0`. 비가 오면 최대 1.5배까지 강해집니다.
-- `WATER_REFLECTION_INTENSITY`: 물 반사 강도의 기준값, 기본값 `0.6`. 수심에 따라 배율이 적용되며 최종 반사율은 Fresnel과 수면 방향의 감쇠를 거칩니다. [Shallow / Deep Water](#shallow--deep-water) 참고
+- `WATER_REFLECTION_INTENSITY`: 물 반사 강도의 기준값, 기본값 `0.6`. 수심에 따라 배율이 적용되며, 최종 반사율은 Schlick Fresnel(수직으로 내려다보면 2%, 비스듬할수록 증가)과 수면 방향의 감쇠를 거칩니다. 기본값에서 깊은 물을 아주 비스듬히 보면 거의 완전히 반사합니다. [Shallow / Deep Water](#shallow--deep-water) 참고
 - `BLOOM_INTENSITY`: 빛 번짐 강도, `0.0`~`3.0`, 기본값 `0.16` 유지. 큰 값은 태양·횃불·용암 번짐과 하이라이트 과노출을 강화합니다. 번짐 반경이 아니라 합성 강도입니다.
 - `BLOOM_THRESHOLD`
 - `FOG_DENSITY`
@@ -181,7 +181,8 @@ bloom은 `composite`에서 가로, `composite1`에서 세로로 나눠 blur합�
 - sky/Fresnel/roughness/flow 기반 안정 물 반사
 - 수평 물 전용 low-cost mirrored screen fallback (현재 화면을 뒤집어 읽는 근사이며, 반사 장면을 별도로 렌더링하는 planar reflection이 아님)
 - `WATER_REFLECTION_MODE = 1`에서 안정 반사 대신 water SSR 사용, 실패 시 하늘 반사색으로 대체
-- 20-step SSR ray march와 6-step binary refinement
+- 24-step SSR ray march(첫 보폭 0.3블록, 매 단계 1.18배로 늘려 약 85블록까지 탐색, 보폭에 비례한 hit 두께)와 6-step binary refinement
+- 실제 해·달 방향(`shadowModelView`)의 물결 반짝임. 그림자 안·비 올 때·광원이 지평선 근처일 때 줄어들고 달빛은 0.42배
 - 9-tap roughness blur 기반 SSR reflection filtering
 - 물 표면과 depthtex1 불투명 바닥의 world-space 높이 차이에 기반한 수심별 alpha/반사/색 흡수
 - `WATER_REFRACTION = 1`: `deferred`가 복사한 불투명 장면(`colortex6`)을 물결 노멀로 비틀어 읽고, 시선 방향의 물속 경로 길이에 따라 채널별로 흡수합니다(Beer–Lambert). 흡수 계수는 모든 채널 공통 0.15/블록에 바이옴 물색(정점 색)의 부족한 채널을 더해, 늪은 탁하고 따뜻한 바다는 맑게 보입니다. 일그러짐은 수심 3블록까지 커지고 거리에 따라 줄며, 물보다 앞에 있는 물체를 읽게 되면 비틀지 않은 바닥으로 대체합니다. 수면에는 최소 15%의 물색이 남습니다. 물속 시점은 아직 기존 alpha 합성입니다.

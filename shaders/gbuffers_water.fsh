@@ -35,14 +35,6 @@ vec3 getOpaqueViewPosition(vec2 uv, float depth) {
     return viewPos.xyz / viewPos.w;
 }
 
-float getWaterSpecular(vec3 normal, float ripple) {
-    vec3 viewDir = vec3(0.0, 0.0, 1.0);
-    vec3 lightDir = normalize(vec3(-0.25, 0.35, 0.90));
-    vec3 halfDir = normalize(viewDir + lightDir);
-    float spec = pow(max(dot(normal, halfDir), 0.0), 48.0);
-    return spec * (0.55 + ripple * 0.25);
-}
-
 void main() {
     vec4 albedo = texture2D(texture, texCoord) * glColor;
     if (albedo.a < 0.05) discard;
@@ -60,7 +52,6 @@ void main() {
     vec3 waterNormal = normalize((gbufferModelView * vec4(worldWaterNormal, 0.0)).xyz);
     float facing = clamp(abs(dot(waterNormal, normalize(-viewDir))), 0.0, 1.0);
     float fresnel = pow(1.0 - facing, 2.0) * isWater;
-    float specular = getWaterSpecular(waterNormal, ripple) * isWater;
     vec3 worldDir = normalize((gbufferModelViewInverse * vec4(normalize(viewDir), 0.0)).xyz);
     vec3 reflectionDir = normalize(reflect(worldDir, worldWaterNormal));
     vec3 skyReflection = getSkyWaterReflectionColor(reflectionDir, worldTime, rainStrength);
@@ -72,7 +63,7 @@ void main() {
     waterColor += waterTint * (0.014 + fresnel * 0.022 + ripple * 0.004) * isWater;
     waterColor = mix(waterColor, waterColor * vec3(0.68, 0.78, 0.92), verticalWater * 0.28);
     float aboveWater = float(isEyeInWater == 0);
-    waterColor += skyReflection * (fresnel * 0.036 + specular * 0.026) * isWater * aboveWater * (1.0 - verticalWater * 0.72);
+    waterColor += skyReflection * fresnel * 0.036 * isWater * aboveWater * (1.0 - verticalWater * 0.72);
 
     vec3 outColor = mix(baseColor, waterColor, isWater);
     float baseAlpha = WATER_FALLBACK_ALPHA;

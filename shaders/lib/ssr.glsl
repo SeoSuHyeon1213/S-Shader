@@ -1,10 +1,11 @@
 // Low-cost water-only screen-space reflection utilities
 
-const int SSR_STEPS = 20;
+const int SSR_STEPS = 24;
 const int SSR_BINARY_STEPS = 6;
-const float SSR_STEP_SIZE = 0.48;
-const float SSR_THICKNESS = 0.28;
-const float SSR_MAX_DISTANCE = 48.0;
+const float SSR_STEP_SIZE = 0.30;   // first step; later steps grow so the ray reaches ~85 blocks
+const float SSR_STEP_GROWTH = 1.18;
+const float SSR_THICKNESS = 0.28;   // minimum hit thickness; long steps accept proportionally thicker hits
+const float SSR_MAX_DISTANCE = 96.0;
 const float SSR_ROUGH_BLUR_RADIUS = 0.0045;
 
 float getScreenEdgeFade(vec2 uv) {
@@ -116,13 +117,12 @@ vec3 applyWaterSSR(
     // Face the camera so views from below the surface still reflect away from the eye.
     normal = faceforward(normal, incidentDir, normal);
     vec3 rayDir = reflect(incidentDir, normal);
-    float fresnel = pow(1.0 - clamp(dot(viewDir, normal), 0.0, 1.0), 2.0);
     float horizontalWater = 1.0 - verticalWater;
     float rippleTilt = length(worldWaveNormal.xz);
     float roughness = clamp(0.42 + rainStrength * 0.34 + rippleTilt * 1.35 + waterfallMask * 0.36, 0.30, 1.0);
 
     if (rayDir.z > -0.02) {
-        float fallbackAmount = mask * intensity * mix(0.82, 1.0, fresnel) * horizontalWater;
+        float fallbackAmount = mask * getWaterReflectionAmount(dot(viewDir, normal), intensity) * horizontalWater;
         return mix(color, skyReflectionColor, fallbackAmount);
     }
 
@@ -130,10 +130,13 @@ vec3 applyWaterSSR(
     vec3 previousRayPos = viewPos;
     vec3 hitColor = vec3(0.0);
     float hitFade = 0.0;
+    float stepLength = SSR_STEP_SIZE;
 
     for (int i = 0; i < SSR_STEPS; i++) {
         previousRayPos = rayPos;
-        rayPos += rayDir * SSR_STEP_SIZE;
+        rayPos += rayDir * stepLength;
+        float hitThickness = max(SSR_THICKNESS, stepLength * 1.5);
+        stepLength *= SSR_STEP_GROWTH;
 
         if (length(rayPos - viewPos) > SSR_MAX_DISTANCE) break;
 
@@ -146,7 +149,7 @@ vec3 applyWaterSSR(
         vec3 sceneViewPos = reconstructSSRViewPosition(hitUv, sceneDepth, projectionInverse);
         float depthDelta = rayPos.z - sceneViewPos.z;
 
-        if (depthDelta > -SSR_THICKNESS && depthDelta < SSR_THICKNESS) {
+        if (depthDelta > -hitThickness && depthDelta < hitThickness) {
             vec3 refinedRayPos = refineSSRHit(previousRayPos, rayPos, projection, depthTexture, projectionInverse);
             vec2 refinedUv = projectViewToScreen(refinedRayPos, projection);
             refinedUv = clamp(refinedUv, vec2(0.001), vec2(0.999));
@@ -159,7 +162,7 @@ vec3 applyWaterSSR(
         }
     }
 
-    float reflectionAmount = mask * intensity * mix(0.82, 1.0, fresnel) * horizontalWater;
+    float reflectionAmount = mask * getWaterReflectionAmount(dot(viewDir, normal), intensity) * horizontalWater;
     vec3 reflectionColor = mix(skyReflectionColor, hitColor * vec3(0.68, 0.82, 0.98), hitFade);
     return mix(color, reflectionColor, reflectionAmount);
 }

@@ -78,7 +78,9 @@ const float AERIAL_FOG_RANGE = 2.0; // Haze build-up length, as a multiple of sh
 // ---- Rain / Wet Surfaces ----
 #define RAIN_REFLECTION_INTENSITY 0.5 // Wet terrain reflection strength [0.0 0.15 0.3 0.45 0.5 0.6 0.75 0.9 1.0]
 #define WATER_REFLECTION_INTENSITY 0.6 // Water reflection strength [0.0 0.1 0.2 0.3 0.4 0.5 0.6 0.7 0.8 0.85 0.9 1.0]
-#define WATER_REFLECTION_MODE 0 // Water reflection mode: 0 = stable sky/planar, 1 = SSR [0 1]
+#define WATER_REFLECTION_MODE 1 // Water reflection mode: 0 = stable sky/planar, 1 = SSR [0 1]
+const float WATER_SUN_GLINT_SHARPNESS = 900.0; // narrow lobe so ripples break it into sparkles
+const float WATER_SUN_GLINT_STRENGTH = 2.2;
 
 // ---- Stability / Debug Toggles ----
 #define ENABLE_CONTACT_SHADOWS 0 // Screen-space contact shadows, off by default for movement-stable shadows [0 1]
@@ -99,6 +101,15 @@ vec3 getWorldPosition(vec3 viewPos) {
 
 vec3 getWorldDirection(vec3 viewPos) {
     return normalize((gbufferModelViewInverse * vec4(normalize(viewPos), 0.0)).xyz);
+}
+
+// Sun or moon mirrored in the rippled water, from the real light direction and blocked by cast shadows.
+vec3 getWaterSunGlint(vec3 worldNormal, vec3 worldDir, float shadowVisibility, float rainStrength) {
+    vec3 reflected = reflect(worldDir, normalize(worldNormal));
+    float glint = pow(max(dot(reflected, getShadowLightDirection()), 0.0), WATER_SUN_GLINT_SHARPNESS);
+    vec3 lightColor = sunAngle < 0.5 ? getSunColor(getDayMask(worldTime)) : MOON_LIGHT_COLOR;
+    float weatherFade = 1.0 - clamp(rainStrength, 0.0, 1.0) * 0.85;
+    return lightColor * glint * WATER_SUN_GLINT_STRENGTH * getShadowLightFade() * weatherFade * clamp(shadowVisibility, 0.0, 1.0);
 }
 void main() {
     vec4 sceneSample = texture2D(colortex0, texCoord);
@@ -198,6 +209,12 @@ void main() {
 #endif
 #if WATER_REFLECTION_MODE == 1
     color = applyWaterSSR(color, colortex0, depthtex0, texCoord, viewPos, waterMask, worldNormal, dist, waterReflectionColor, surfaceRainStrength, frameTimeCounter, gbufferProjection, gbufferProjectionInverse, gbufferModelView, waterReflectionIntensity);
+#endif
+
+#if ENABLE_WATER_SURFACE == 1
+    if (isEyeInWater == 0) {
+        color += getWaterSunGlint(worldNormal, worldDir, shadowVisibility, surfaceRainStrength) * waterMask * sceneMask * (1.0 - verticalWaterMask);
+    }
 #endif
 
     color = applyLavaEmission(color, sceneSample.rgb, lavaMask * sceneMask, LAVA_EMISSION_INTENSITY);

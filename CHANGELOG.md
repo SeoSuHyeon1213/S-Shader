@@ -4,6 +4,23 @@ All notable changes to this shader pack will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 2026-11-21 - Fresnel Water Reflections, Longer SSR and Sun Glint
+
+### Changed
+
+- Water reflection amount follows Schlick Fresnel (F0 0.02) in both the stable and SSR paths, replacing a near-constant 82-100% of the intensity. Looking down now shows the refracted floor; grazing views mirror the sky. At the default intensity a grazing view over deep water reflects fully.
+- SSR takes 24 steps that start at 0.3 blocks and grow by 1.18x, reaching about 85 blocks instead of a fixed 0.48-block step over 48 blocks; hit thickness scales with the step length.
+- `WATER_REFLECTION_MODE` defaults to 1 (SSR). 0 keeps the stable sky/planar fallback.
+- The water pass no longer adds a specular highlight from a fixed view-space light direction.
+
+### Added
+
+- Sun/moon glint on horizontal water from the real shadow-light direction, blocked by cast shadows and faded by rain and low light elevation.
+
+### Test Notes
+
+- Checked in game by the user with the test pack. Per-scene results (steep/grazing balance, SSR reach and artefacts, glint) and FPS are not recorded.
+
 ## 2026-11-21 - Water Refraction and Biome Absorption
 
 ### Added
