@@ -7,8 +7,6 @@ const vec3 MOON_LIGHT_COLOR   = vec3(0.749, 0.847, 1.000); // cool blue moonligh
 const vec3 TORCH_MID_TINT     = vec3(1.000, 0.760, 0.615);
 const vec3 LAVA_LIGHT_COLOR   = vec3(1.000, 0.227, 0.125); // #FF3A20
 const vec3 LAVA_EDGE_COLOR    = vec3(1.000, 0.478, 0.239); // softer lava spill
-const vec3 UNDERWATER_TINT_COLOR  = vec3(0.58, 0.82, 1.10);
-const vec3 UNDERWATER_LIGHT_COLOR = vec3(0.12, 0.40, 0.85);
 const vec3 RAIN_ACCENT_COLOR  = vec3(0.204, 0.137, 0.651); // #3423A6
 const vec3 RAIN_AMBIENT_COLOR = vec3(0.340, 0.360, 0.530); // desaturated rainy ambient tint
 
@@ -49,18 +47,6 @@ vec3 getSunColor(float dayMask) {
 // Full strength at midday, with an extra glow during the sunrise/sunset transition
 float getSunIntensity(float dayMask, float sunsetGlowStrength) {
     return dayMask * (1.0 + getSunHorizonFactor(dayMask) * SUN_HORIZON_GLOW * sunsetGlowStrength);
-}
-
-vec3 applyUnderwaterLighting(vec3 color, vec3 worldDir, float viewDistance, float sceneMask) {
-    float distanceTint = smoothstep(6.0, 48.0, viewDistance) * sceneMask;
-    float overheadGlow = smoothstep(-0.25, 0.75, worldDir.y);
-    float tintAmount = mix(0.30, 0.46, distanceTint);
-    float lightAmount = (0.025 + overheadGlow * 0.055) * mix(0.65, 1.0, sceneMask);
-
-    color *= mix(vec3(1.0), UNDERWATER_TINT_COLOR, tintAmount);
-    color += UNDERWATER_LIGHT_COLOR * lightAmount;
-
-    return color;
 }
 
 vec3 applyLavaEmission(vec3 color, vec3 surfaceColor, float lavaMask, float intensity) {

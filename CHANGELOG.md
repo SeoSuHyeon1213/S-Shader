@@ -4,6 +4,22 @@ All notable changes to this shader pack will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 2026-11-21 - Biome-Aware Underwater Fog
+
+### Changed
+
+- With the camera in water, the land fog and aerial haze are replaced by a per-channel absorption fog over view distance (`applyUnderwaterFog` in `lib/water_depth.glsl`). Its hue comes from the vanilla underwater fog colour (`fogColor`), which follows the biome and blends at biome borders; water whose fog colour is not mostly blue (swamps) gets 0.4x visibility. By default clear ocean keeps about 42% of red/green and 67% of blue at 10 blocks, and 20% of blue at 40 blocks. The nearly pure-blue vanilla fog hue is lightened 35% toward white so distant water does not grade to black.
+- The water colour darkens at night (to 15%) and with less sky light at the eye (`eyeBrightnessSmooth`, to 30%), so deep or covered water is darker.
+- Removed the fixed underwater tint (`applyUnderwaterLighting`, `UNDERWATER_TINT_COLOR`, `UNDERWATER_LIGHT_COLOR`).
+
+### Added
+
+- `UNDERWATER_FOG_DENSITY` (0.5-3.0, default 1.0) and `UNDERWATER_BRIGHTNESS` (0.5-2.0, default 1.0). `WATER_CLARITY` also scales underwater visibility.
+
+### Test Notes
+
+- First in-game test (user screenshot, daytime ocean near the surface) was far too dark: sampled pixels had red/green near 0 and blue 33-98 of 255. The initial values (base absorption 0.055, colour 0.04, scatter 0.28 with the raw hue, night/covered minimum 0.08/0.12) were changed to 0.04, 0.02, 0.6 with 35% desaturation, and 0.15/0.30. The retuned values were then checked in game by the user; per-biome and day/night results are not recorded.
+
 ## 2026-11-21 - Fresnel Water Reflections, Longer SSR and Sun Glint
 
 ### Changed

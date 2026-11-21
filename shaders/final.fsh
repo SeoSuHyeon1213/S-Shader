@@ -20,6 +20,8 @@ uniform float frameTimeCounter;
 uniform float sunAngle;
 uniform int worldTime;
 uniform int isEyeInWater;
+uniform ivec2 eyeBrightnessSmooth;
+uniform vec3 fogColor; // vanilla fog color; underwater it is the biome water fog color
 uniform mat4 gbufferProjection;
 uniform mat4 gbufferProjectionInverse;
 uniform mat4 gbufferModelView;
@@ -221,7 +223,8 @@ void main() {
 
     // Fog
     float fogStartRatio = FOG_START * (1.0 - rainStrength * RAIN_FOG_PULL);
-    if (depth < 1.0) {
+    // Underwater the absorption fog below replaces the land fog and haze.
+    if (depth < 1.0 && isEyeInWater != 1) {
         float fogFactor = getFogFactor(dist, far, fogStartRatio, FOG_DENSITY);
         float horizonFog = skyHorizonMask(worldDir) * smoothstep(far * 0.35, far, dist);
         float twilightFogSoftening = mix(1.0, 0.58, skyTwilightMask(worldTime));
@@ -242,7 +245,11 @@ void main() {
     }
 
     if (isEyeInWater == 1) {
-        color = applyUnderwaterLighting(color, worldDir, dist, sceneMask);
+        // Less sky light at the eye (deeper or under cover) and night both darken the water color.
+        float eyeSkyLight = clamp(float(eyeBrightnessSmooth.y) / 240.0, 0.0, 1.0);
+        float underwaterLight = mix(0.15, 1.0, skyDayMask(worldTime)) * mix(0.30, 1.0, eyeSkyLight) * (1.0 - rainStrength * 0.3);
+        float underwaterDistance = depth < 1.0 ? length(viewPos) : far;
+        color = applyUnderwaterFog(color, underwaterDistance, fogColor, underwaterLight);
     }
 
     // Color grading

@@ -60,3 +60,35 @@ float getWaterDepthFactor(float columnDepth) {
 float getWaterReflectionScale(float depthFactor) {
     return mix(WATER_SHALLOW_REFLECTION, WATER_DEEP_REFLECTION, depthFactor) / WATER_REFLECTION_REFERENCE;
 }
+
+#define UNDERWATER_FOG_DENSITY 1.0 // Underwater fog thickness [0.5 0.75 1.0 1.25 1.5 2.0 3.0]
+#define UNDERWATER_BRIGHTNESS 1.0 // Brightness of the water color seen underwater [0.5 0.75 1.0 1.25 1.5 2.0]
+const float UNDERWATER_BASE_ABSORPTION = 0.04;   // per block for every channel: ~10% left after 58 blocks
+const float UNDERWATER_COLOR_ABSORPTION = 0.02;  // per block, scaled by -log(underwater fog hue)
+const float UNDERWATER_MURKY_CLARITY = 0.4;      // visibility multiplier for water whose fog is not blue (swamps)
+const float UNDERWATER_SCATTER_BRIGHTNESS = 0.6;
+// Vanilla water fog colors are nearly pure blue (red/green ~0.1 of blue), which grades to black; lighten the hue.
+const float UNDERWATER_HUE_DESATURATION = 0.35;
+const vec3 UNDERWATER_DEFAULT_HUE = vec3(0.10, 0.25, 1.0);
+
+// Hue of the vanilla underwater fog color, which already follows the biome and blends at biome borders.
+vec3 getUnderwaterHue(vec3 waterFogColor) {
+    float peak = max(max(waterFogColor.r, waterFogColor.g), waterFogColor.b);
+    if (peak < 0.002) return UNDERWATER_DEFAULT_HUE;
+    return waterFogColor / peak;
+}
+
+vec3 getUnderwaterAbsorption(vec3 hue) {
+    float blueShare = hue.b / max(hue.r + hue.g + hue.b, 0.001);
+    float clarity = WATER_CLARITY * mix(UNDERWATER_MURKY_CLARITY, 1.0, smoothstep(0.30, 0.60, blueShare));
+    vec3 colorAbsorption = -log(clamp(hue, vec3(0.05), vec3(1.0))) * UNDERWATER_COLOR_ABSORPTION;
+    return (vec3(UNDERWATER_BASE_ABSORPTION) + colorAbsorption) * UNDERWATER_FOG_DENSITY / clarity;
+}
+
+// Eye inside water: the scene fades per channel with distance into the lit water color.
+vec3 applyUnderwaterFog(vec3 color, float viewDistance, vec3 waterFogColor, float lightLevel) {
+    vec3 hue = getUnderwaterHue(waterFogColor);
+    vec3 transmittance = exp(-getUnderwaterAbsorption(hue) * viewDistance);
+    vec3 scatter = mix(hue, vec3(1.0), UNDERWATER_HUE_DESATURATION) * UNDERWATER_SCATTER_BRIGHTNESS * UNDERWATER_BRIGHTNESS * lightLevel;
+    return color * transmittance + scatter * (1.0 - transmittance);
+}
