@@ -17,34 +17,17 @@ varying vec2 lmCoord;
 varying vec4 glColor;
 varying vec3 viewNormal;
 varying vec3 viewDir;
+varying vec3 worldPos;
 varying float isWater;
 
 #include "/lib/sky.glsl"
 #include "/lib/water_depth.glsl"
 #include "/lib/local_light.glsl"
+#include "/lib/water_waves.glsl"
 
 /* DRAWBUFFERS:0235 */
 
 const float WATER_FRESNEL_ALPHA_BOOST = 0.06;
-const float WATER_WAVE_NORMAL_STRENGTH = 0.11;
-
-float waterRipple(vec2 uv, float time) {
-    float waveA = sin((uv.x + time * 0.018) * 72.0 + uv.y * 19.0);
-    float waveB = sin((uv.y - time * 0.014) * 53.0 - uv.x * 23.0);
-    return waveA * 0.5 + waveB * 0.5;
-}
-
-// Ripples tilt only within the surface plane; a view-Z component would bias normals toward the camera.
-vec3 getWaterWaveNormal(vec2 uv, float time, vec3 worldBaseNormal) {
-    float waveX = sin((uv.x + time * 0.020) * 54.0 + uv.y * 17.0);
-    float waveY = cos((uv.y - time * 0.016) * 49.0 - uv.x * 21.0);
-    vec3 waveNormal = normalize(vec3(waveX, waveY, 1.0 / WATER_WAVE_NORMAL_STRENGTH));
-    vec3 tangentRef = abs(worldBaseNormal.y) < 0.99 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
-    vec3 tangent = normalize(cross(tangentRef, worldBaseNormal));
-    vec3 bitangent = cross(worldBaseNormal, tangent);
-    vec3 rippleOffset = (tangent * waveNormal.x + bitangent * waveNormal.y) * WATER_WAVE_NORMAL_STRENGTH;
-    return normalize(worldBaseNormal + rippleOffset);
-}
 
 float getWaterSpecular(vec3 normal, float ripple) {
     vec3 viewDir = vec3(0.0, 0.0, 1.0);
@@ -60,9 +43,14 @@ void main() {
 
     vec2 effectiveLmCoord = getLocalLightmapCoord(lmCoord, viewDir);
     vec3 lightColor = texture2D(lightmap, effectiveLmCoord).rgb;
-    float ripple = waterRipple(texCoord, frameTimeCounter) * isWater;
     vec3 worldBaseNormal = normalize((gbufferModelViewInverse * vec4(normalize(viewNormal), 0.0)).xyz);
-    vec3 worldWaterNormal = getWaterWaveNormal(texCoord, frameTimeCounter, worldBaseNormal);
+    // Only water ripples; glass and ice keep their flat face normal.
+    float waveHeight = 0.0;
+    vec3 worldWaterNormal = worldBaseNormal;
+    if (isWater > 0.5) {
+        worldWaterNormal = getWaterSurfaceNormal(worldPos, worldBaseNormal, length(viewDir), frameTimeCounter, rainStrength, waveHeight);
+    }
+    float ripple = waveHeight * isWater;
     vec3 waterNormal = normalize((gbufferModelView * vec4(worldWaterNormal, 0.0)).xyz);
     float facing = clamp(abs(dot(waterNormal, normalize(-viewDir))), 0.0, 1.0);
     float fresnel = pow(1.0 - facing, 2.0) * isWater;

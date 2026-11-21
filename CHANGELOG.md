@@ -4,6 +4,22 @@ All notable changes to this shader pack will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 2026-11-21 - World-Space Water Waves
+
+### Changed
+
+- Water ripples come from `lib/water_waves.glsl`: five off-axis sine waves in world space instead of two waves on the atlas texture coordinates, so the pattern no longer repeats per block or seams at block edges. Ripples fade to 35% between 24 and 96 blocks, and waterfalls use vertically stretched ripples that scroll downward.
+- SSR uses the ripple normal stored by `gbuffers_water` instead of adding its own screen-space ripple, so reflections follow the visible waves.
+- Glass and ice in the translucent pass keep their flat face normal; only water ripples.
+
+### Added
+
+- `WATER_WAVE_STRENGTH` (0.0-2.0, default 1.0). Rain boosts it by up to 50%.
+
+### Test Notes
+
+- Checked in game by the user with the test pack. Per-scene results (still water, rivers, waterfalls, SSR) and FPS are not recorded.
+
 ## 2026-11-01 - Stronger Plant Shadows and Shallow-Water Floor Shadows
 
 ### Changed

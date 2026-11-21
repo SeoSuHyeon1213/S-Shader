@@ -74,6 +74,7 @@ S-Shader는 Iris/NeOculus 환경을 목표로 제작 중인 Minecraft 셰이더�
 - `LAVA_EMISSION_INTENSITY`: 용암 자체 발광과 전용 bloom 강도, 기본값 `1.0`
 - `CONTACT_SHADOW_INTENSITY`
 - `RAIN_REFLECTION_INTENSITY`
+- `WATER_WAVE_STRENGTH`: 물결 노멀 세기, `0.0`~`2.0`, 기본값 `1.0`. 비가 오면 최대 1.5배까지 강해집니다.
 - `WATER_REFLECTION_INTENSITY`: 물 반사 강도의 기준값, 기본값 `0.6`. 수심에 따라 배율이 적용되며 최종 반사율은 Fresnel과 수면 방향의 감쇠를 거칩니다. [Shallow / Deep Water](#shallow--deep-water) 참고
 - `BLOOM_INTENSITY`: 빛 번짐 강도, `0.0`~`3.0`, 기본값 `0.16` 유지. 큰 값은 태양·횃불·용암 번짐과 하이라이트 과노출을 강화합니다. 번짐 반경이 아니라 합성 강도입니다.
 - `BLOOM_THRESHOLD`
@@ -172,6 +173,7 @@ bloom은 `composite`에서 가로, `composite1`에서 세로로 나눠 blur합�
 구현된 부분:
 
 - `colortex2.a` water mask 기반 물 표면 효과
+- `lib/water_waves.glsl`의 월드 좌표 기반 물결: 방향·파장이 다른 사인파 5개를 합쳐 블록마다 반복되지 않음. 물 패스가 노멀 버퍼에 기록하고 SSR도 같은 노멀을 사용. 24~96블록에서 물결을 35%까지 줄여 먼 수면의 반짝임을 억제하고, 폭포는 세로로 늘인 무늬가 아래로 흐름. 색유리·얼음은 평평한 면 노멀 유지
 - sky/Fresnel/roughness/flow 기반 안정 물 반사
 - 수평 물 전용 low-cost mirrored screen fallback (현재 화면을 뒤집어 읽는 근사이며, 반사 장면을 별도로 렌더링하는 planar reflection이 아님)
 - `WATER_REFLECTION_MODE = 1`에서 안정 반사 대신 water SSR 사용, 실패 시 하늘 반사색으로 대체

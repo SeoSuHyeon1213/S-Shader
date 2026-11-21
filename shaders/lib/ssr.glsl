@@ -24,14 +24,6 @@ vec3 reconstructSSRViewPosition(vec2 uv, float depth, mat4 projectionInverse) {
     return viewPos.xyz / viewPos.w;
 }
 
-// Ripples tilt the flat water plane in world XZ; screen-facing view Z is not the surface normal.
-vec3 getSSRWaterNormal(vec2 uv, float time, vec3 worldNormal) {
-    float waveX = sin((uv.x + time * 0.020) * 54.0 + uv.y * 17.0);
-    float waveY = cos((uv.y - time * 0.016) * 49.0 - uv.x * 21.0);
-    vec3 planeNormal = vec3(0.0, worldNormal.y < 0.0 ? -1.0 : 1.0, 0.0);
-    return normalize(planeNormal + vec3(waveX, 0.0, waveY) * 0.10);
-}
-
 float getSSRDepthDelta(vec3 rayPos, vec2 hitUv, sampler2D depthTexture, mat4 projectionInverse) {
     float sceneDepth = texture2D(depthTexture, hitUv).r;
     if (sceneDepth >= 1.0) return -9999.0;
@@ -118,7 +110,8 @@ vec3 applyWaterSSR(
 
     vec3 incidentDir = normalize(viewPos);
     vec3 viewDir = -incidentDir;
-    vec3 worldWaveNormal = getSSRWaterNormal(uv, frameTimeCounter, worldNormal);
+    // The normal buffer already holds the world-space ripples from gbuffers_water (lib/water_waves.glsl).
+    vec3 worldWaveNormal = normalize(worldNormal);
     vec3 normal = normalize((modelView * vec4(worldWaveNormal, 0.0)).xyz);
     // Face the camera so views from below the surface still reflect away from the eye.
     normal = faceforward(normal, incidentDir, normal);
