@@ -17,8 +17,8 @@ float getWaterReflectionAmount(float cosTheta, float intensity) {
 }
 
 #define WATER_REFRACTION 1 // Refracted floor with per-channel absorption; 0 = plain alpha blending [0 1]
-#define WATER_CLARITY 1.0 // How far light travels through water before it fades [0.5 0.75 1.0 1.25 1.5 2.0 3.0]
-#define WATER_REFRACTION_STRENGTH 1.0 // Floor distortion by ripples [0.0 0.25 0.5 0.75 1.0 1.5 2.0]
+#define WATER_CLARITY 1.0 // How far light travels through water before it fades [0.25 0.5 0.75 1.0 1.25 1.5 2.0 2.5 3.0 4.0 6.0]
+#define WATER_REFRACTION_STRENGTH 1.0 // Floor distortion by ripples [0.0 0.25 0.5 0.75 1.0 1.5 2.0 2.5 3.0 4.0]
 const float WATER_BASE_ABSORPTION = 0.15;    // per block for every channel: ~16% of light left after 12 blocks
 const float WATER_COLOR_ABSORPTION = 0.25;   // per block, scaled by -log(biome water color)
 const float WATER_REFRACTION_UV_SCALE = 0.04; // screen offset per unit of ripple normal tilt
@@ -61,8 +61,8 @@ float getWaterReflectionScale(float depthFactor) {
     return mix(WATER_SHALLOW_REFLECTION, WATER_DEEP_REFLECTION, depthFactor) / WATER_REFLECTION_REFERENCE;
 }
 
-#define UNDERWATER_FOG_DENSITY 1.0 // Underwater fog thickness [0.5 0.75 1.0 1.25 1.5 2.0 3.0]
-#define UNDERWATER_BRIGHTNESS 1.0 // Brightness of the water color seen underwater [0.5 0.75 1.0 1.25 1.5 2.0]
+#define UNDERWATER_FOG_DENSITY 1.0 // Underwater fog thickness [0.0 0.1 0.25 0.5 0.75 1.0 1.25 1.5 2.0 2.5 3.0 4.0 6.0]
+#define UNDERWATER_BRIGHTNESS 1.0 // Brightness of the water color seen underwater [0.25 0.5 0.75 1.0 1.25 1.5 2.0 2.5 3.0 4.0]
 const float UNDERWATER_BASE_ABSORPTION = 0.04;   // per block for every channel: ~10% left after 58 blocks
 const float UNDERWATER_COLOR_ABSORPTION = 0.02;  // per block, scaled by -log(underwater fog hue)
 const float UNDERWATER_MURKY_CLARITY = 0.4;      // visibility multiplier for water whose fog is not blue (swamps)

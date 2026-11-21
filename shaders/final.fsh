@@ -41,45 +41,45 @@ uniform mat4 shadowProjection;
 #include "/lib/sharpen.glsl"
 
 // ---- Color Grading ----
-#define EXPOSURE -0.25 // Exposure (EV stops) [-2.0 -1.75 -1.5 -1.25 -1.0 -0.75 -0.5 -0.25 0.0 0.25 0.5 0.75 1.0 1.25 1.5 1.75 2.0]
-#define CONTRAST 1.05 // Contrast [0.75 0.8 0.85 0.88 0.9 0.95 1.0 1.05 1.1 1.15 1.2 1.25 1.3 1.4]
-#define SATURATION 1.0 // Saturation [0.5 0.6 0.7 0.72 0.8 0.9 0.936 1.0 1.1 1.2 1.3 1.4 1.5]
-#define SHARPNESS 0.0 // Scene texture sharpening [0.0 0.1 0.2 0.3 0.4 0.5 0.65 0.8 1.0 1.25 1.5 1.75 2.0]
+#define EXPOSURE -0.25 // Exposure (EV stops) [-3.0 -2.5 -2.0 -1.75 -1.5 -1.25 -1.0 -0.75 -0.5 -0.25 0.0 0.25 0.5 0.75 1.0 1.25 1.5 1.75 2.0 2.5 3.0]
+#define CONTRAST 1.05 // Contrast [0.5 0.6 0.7 0.75 0.8 0.85 0.88 0.9 0.95 1.0 1.05 1.1 1.15 1.2 1.25 1.3 1.4 1.5 1.6 1.8 2.0]
+#define SATURATION 1.0 // Saturation [0.0 0.25 0.5 0.6 0.7 0.72 0.8 0.9 0.936 1.0 1.1 1.2 1.3 1.4 1.5 1.75 2.0]
+#define SHARPNESS 0.0 // Scene texture sharpening [0.0 0.1 0.2 0.3 0.4 0.5 0.65 0.8 1.0 1.25 1.5 1.75 2.0 2.5 3.0]
 const vec3  COLOR_TINT = vec3(1.03, 1.015, 0.99); // soft pastel warmth
 // Scene level that tonemaps to full white; above 1.0 so bloom and emission keep some highlight roll-off.
 const float TONEMAP_WHITE_INPUT = 1.25;
 
 // ---- Vignette ----
 const float VIGNETTE_INNER = 0.4;
-#define VIGNETTE_OUTER 1.1 // Vignette size, smaller = stronger [0.5 0.6 0.7 0.8 0.9 1.0 1.1 1.2 1.3 1.4 1.5]
+#define VIGNETTE_OUTER 1.1 // Vignette size, smaller = stronger [0.45 0.5 0.6 0.7 0.8 0.9 1.0 1.1 1.2 1.3 1.4 1.5 1.75 2.0 2.5 3.0]
 const float VIGNETTE_MIN   = 0.6; // never fully black at the edges
 
 // ---- Fog ----
-#define FOG_START 0.6 // Fog start, as a fraction of render distance [0.2 0.3 0.4 0.5 0.6 0.7 0.8 0.9 1.0]
-#define FOG_DENSITY 3.0 // Fog falloff sharpness near the render distance edge [1.0 2.0 3.0 4.0 5.0 6.0 7.0 8.0 10.0 12.0]
+#define FOG_START 0.6 // Fog start, as a fraction of render distance [0.0 0.1 0.2 0.3 0.4 0.5 0.6 0.7 0.8 0.9 1.0]
+#define FOG_DENSITY 3.0 // Fog falloff sharpness near the render distance edge [0.0 0.5 1.0 2.0 3.0 4.0 5.0 6.0 7.0 8.0 10.0 12.0 16.0 20.0]
 const float RAIN_FOG_PULL = 0.3; // How much rain pulls the fog start closer (fraction of FOG_START)
 const float FOG_AMBIENT_PULL = 0.55; // Let night fog follow the darkened scene more closely
 const float HORIZON_FOG_PULL = 0.10; // Blends distant terrain into the shared sky horizon curve
-#define AERIAL_FOG_STRENGTH 0.45 // Distance haze that softens terrain beyond the shadow range [0.0 0.15 0.3 0.45 0.6 0.8 1.0]
-const float AERIAL_FOG_START = 0.4; // Haze start, as a fraction of shadowDistance
-const float AERIAL_FOG_RANGE = 2.0; // Haze build-up length, as a multiple of shadowDistance
+#define AERIAL_FOG_STRENGTH 0.45 // Distance haze that softens terrain beyond the shadow range [0.0 0.15 0.3 0.45 0.6 0.8 1.0 1.25 1.5 2.0]
+const float AERIAL_FOG_START = 0.4; // Haze start, as a fraction of the effective shadow distance
+const float AERIAL_FOG_RANGE = 2.0; // Haze build-up length, as a multiple of the effective shadow distance
 
 // ---- Bloom ----
-#define BLOOM_INTENSITY 0.16 // Bloom strength [0.0 0.05 0.1 0.15 0.16 0.2 0.25 0.3 0.35 0.4 0.45 0.5 0.6 0.7 0.8 0.9 1.0 1.25 1.5 1.75 2.0 2.5 3.0]
-#define LAVA_EMISSION_INTENSITY 1.0 // Lava emission strength [0.0 0.5 0.75 1.0 1.25 1.5 2.0]
+#define BLOOM_INTENSITY 0.16 // Bloom strength [0.0 0.05 0.1 0.15 0.16 0.2 0.25 0.3 0.35 0.4 0.45 0.5 0.6 0.7 0.8 0.9 1.0 1.25 1.5 1.75 2.0 2.5 3.0 4.0 5.0]
+#define LAVA_EMISSION_INTENSITY 1.0 // Lava emission strength [0.0 0.25 0.5 0.75 1.0 1.25 1.5 2.0 2.5 3.0 4.0]
 
 // ---- Contact Shadows ----
-#define CONTACT_SHADOW_INTENSITY 0.65 // Near-field screen-space contact shadow strength [0.0 0.08 0.16 0.24 0.32 0.4 0.5 0.65 0.8]
+#define CONTACT_SHADOW_INTENSITY 0.65 // Near-field screen-space contact shadow strength [0.0 0.08 0.16 0.24 0.32 0.4 0.5 0.65 0.8 1.0 1.25 1.5]
 
 // ---- Lighting ----
-#define LIGHTING_STRENGTH 0.5 // Mood lighting strength [0.0 0.1 0.2 0.3 0.4 0.5 0.6 0.7 0.8 0.9 1.0]
-#define DAY_LIGHT_STRENGTH 1.0 // Daylight strength [0.6 0.7 0.8 0.9 1.0 1.1 1.2 1.3 1.4]
-#define NIGHT_LIGHT_STRENGTH 1.0 // Moonlight/night readability strength [0.5 0.6 0.7 0.8 0.9 1.0 1.1 1.2 1.3]
-#define SUNSET_GLOW_STRENGTH 1.0 // Sunrise/sunset warm glow strength [0.0 0.25 0.5 0.75 1.0 1.25 1.5 1.75 2.0]
+#define LIGHTING_STRENGTH 0.5 // Mood lighting strength [0.0 0.1 0.2 0.3 0.4 0.5 0.6 0.7 0.8 0.9 1.0 1.25 1.5 2.0]
+#define DAY_LIGHT_STRENGTH 1.0 // Daylight strength [0.2 0.4 0.5 0.6 0.7 0.8 0.9 1.0 1.1 1.2 1.3 1.4 1.6 1.8 2.0]
+#define NIGHT_LIGHT_STRENGTH 1.0 // Moonlight/night readability strength [0.0 0.25 0.5 0.6 0.7 0.8 0.9 1.0 1.1 1.2 1.3 1.5 1.75 2.0 2.5 3.0]
+#define SUNSET_GLOW_STRENGTH 1.0 // Sunrise/sunset warm glow strength [0.0 0.25 0.5 0.75 1.0 1.25 1.5 1.75 2.0 2.5 3.0]
 
 // ---- Rain / Wet Surfaces ----
-#define RAIN_REFLECTION_INTENSITY 0.5 // Wet terrain reflection strength [0.0 0.15 0.3 0.45 0.5 0.6 0.75 0.9 1.0]
-#define WATER_REFLECTION_INTENSITY 0.6 // Water reflection strength [0.0 0.1 0.2 0.3 0.4 0.5 0.6 0.7 0.8 0.85 0.9 1.0]
+#define RAIN_REFLECTION_INTENSITY 0.5 // Wet terrain reflection strength [0.0 0.15 0.3 0.45 0.5 0.6 0.75 0.9 1.0 1.25 1.5 2.0]
+#define WATER_REFLECTION_INTENSITY 0.6 // Water reflection strength [0.0 0.1 0.2 0.3 0.4 0.5 0.6 0.7 0.8 0.85 0.9 1.0 1.25 1.5 2.0]
 #define WATER_REFLECTION_MODE 1 // Water reflection mode: 0 = stable sky/planar, 1 = SSR [0 1]
 const float WATER_SUN_GLINT_SHARPNESS = 900.0; // narrow lobe so ripples break it into sparkles
 const float WATER_SUN_GLINT_STRENGTH = 2.2;
@@ -152,7 +152,7 @@ void main() {
     if (waterMask > 0.001 && isEyeInWater == 0 && verticalWaterMask < 0.5) {
         float waterColumnDepth = getWaterColumnDepth(depthtex1, texCoord, viewPos, gbufferProjectionInverse, gbufferModelViewInverse);
         waterDepthFactor = getWaterDepthFactor(waterColumnDepth);
-        waterReflectionIntensity = clamp(WATER_REFLECTION_INTENSITY * getWaterReflectionScale(waterDepthFactor), 0.0, 1.0);
+        waterReflectionIntensity = clamp(WATER_REFLECTION_INTENSITY * getWaterReflectionScale(waterDepthFactor), 0.0, 2.0);
     }
     // From below, the surface shows refraction or internal reflection, not a sky mirror.
     if (isEyeInWater == 1) waterReflectionIntensity = 0.0;
@@ -231,7 +231,8 @@ void main() {
         fogFactor = clamp(fogFactor + horizonFog * HORIZON_FOG_PULL * twilightFogSoftening * (1.0 + rainStrength * 0.45), 0.0, 1.0);
         // Block-distance haze, tied to the shadow range so terrain past the last cast shadows loses contrast gradually.
         if (isEyeInWater == 0) {
-            float hazeDistance = max(dist - shadowDistance * AERIAL_FOG_START, 0.0) / (shadowDistance * AERIAL_FOG_RANGE);
+            float hazeRange = getEffectiveShadowDistance(far);
+            float hazeDistance = max(dist - hazeRange * AERIAL_FOG_START, 0.0) / (hazeRange * AERIAL_FOG_RANGE);
             float aerialFog = (1.0 - exp(-hazeDistance * 2.0)) * AERIAL_FOG_STRENGTH * (1.0 + rainStrength * 0.35);
             fogFactor = 1.0 - (1.0 - fogFactor) * (1.0 - clamp(aerialFog, 0.0, 1.0));
         }

@@ -30,8 +30,8 @@ const vec4 colortex5ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
 const int colortex6Format = RGBA8;
 */
 
-#define BLOOM_THRESHOLD 0.8 // Bloom threshold [0.4 0.5 0.6 0.7 0.8 0.9 1.0 1.1 1.2 1.4 1.6]
-#define LAVA_EMISSION_INTENSITY 1.0 // Lava emission strength [0.0 0.5 0.75 1.0 1.25 1.5 2.0]
+#define BLOOM_THRESHOLD 0.8 // Bloom threshold [0.2 0.3 0.4 0.5 0.6 0.7 0.8 0.9 1.0 1.1 1.2 1.4 1.6 1.8 2.0 2.5]
+#define LAVA_EMISSION_INTENSITY 1.0 // Lava emission strength [0.0 0.25 0.5 0.75 1.0 1.25 1.5 2.0 2.5 3.0 4.0]
 const float BLOOM_KNEE      = 0.2;
 
 vec3 brightPass(vec2 uv) {

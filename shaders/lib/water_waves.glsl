@@ -1,5 +1,5 @@
 // 월드 좌표 기반 물결: 물 패스와 반사가 같은 수면 노멀을 쓰도록 공유한다.
-#define WATER_WAVE_STRENGTH 1.0 // Water ripple normal strength [0.0 0.25 0.5 0.75 1.0 1.25 1.5 2.0]
+#define WATER_WAVE_STRENGTH 1.0 // Water ripple normal strength [0.0 0.25 0.5 0.75 1.0 1.25 1.5 2.0 2.5 3.0 4.0]
 
 const float WATER_WAVE_FADE_START = 24.0; // blocks; distant ripples turn into sub-pixel shimmer
 const float WATER_WAVE_FADE_END = 96.0;

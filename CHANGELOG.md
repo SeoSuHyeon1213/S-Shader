@@ -4,6 +4,22 @@ All notable changes to this shader pack will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 2026-11-22 - Wider Option Ranges and Render-Distance Shadow Range
+
+### Added
+
+- `SHADOW_AUTO_DISTANCE` (default 1) and `SHADOW_AUTO_DISTANCE_RATIO` (0.25-1.0, default 0.75): the shadow range follows the render distance (`far`), from 16 blocks up to `shadowDistance`. `shadow.vsh` and the final sampling zoom the shadow clip coordinates by `shadowDistance / range` before distortion, so the whole shadow map covers the range in use; the depth bias, the circular shadow fade and the aerial haze use the same range.
+
+### Changed
+
+- Default `shadowDistance` 160 -> 256; with auto distance on it is the upper limit.
+- Widened the value lists of all numeric options so tuning does not stop at the old minimum or maximum, for example `EXPOSURE` -3 to 3, `CONTRAST` 0.5-2.0, `SATURATION` 0-2, `SHADOW_STRENGTH` up to 5, `BLOOM_INTENSITY` up to 5, `FOG_DENSITY` 0-20, `FOG_START` from 0, `WATER_CLARITY` 0.25-6, `UNDERWATER_FOG_DENSITY` 0-6, `UNDERWATER_BRIGHTNESS` 0.25-4, wave/refraction/sway strengths up to 4, `WATER_REFLECTION_INTENSITY` up to 2. `VIGNETTE_OUTER` stays above the fixed inner radius (min 0.45) and `WATER_CLARITY` above 0, since both divide or bound a smoothstep.
+- The final water reflection intensity clamp was raised from 1 to 2 so the wider `WATER_REFLECTION_INTENSITY` values take effect.
+
+### Test Notes
+
+- Checked in game by the user with the test pack. Results per render distance, extreme option values and FPS are not recorded.
+
 ## 2026-11-21 - Biome-Aware Underwater Fog
 
 ### Changed

@@ -4,10 +4,10 @@
 
 #define SHADOW_MODE 0 // Shadow filter mode: 0 = stable Poisson PCF, 1 = experimental PCSS [0 1]
 
-#define SHADOW_STRENGTH 1.0 // Cast shadow darkness multiplier [0.0 0.25 0.5 0.75 0.9 1.0 1.1 1.2 1.3 1.5 1.75 2.0 2.5 3.0]
+#define SHADOW_STRENGTH 1.0 // Cast shadow darkness multiplier [0.0 0.25 0.5 0.75 0.9 1.0 1.1 1.2 1.3 1.5 1.75 2.0 2.5 3.0 4.0 5.0]
 
 const float SHADOW_DARKNESS = 0.94;
-const float SHADOW_FADE_START = 0.72; // fraction of shadowDistance where cast shadows start fading
+const float SHADOW_FADE_START = 0.72; // fraction of the effective shadow distance where cast shadows start fading
 const float SHADOW_FADE_END = 0.94;
 const float SHADOW_BIAS_TEXELS = 0.6;
 const float SHADOW_SLOPE_BIAS_TEXELS = 2.4;
@@ -50,7 +50,7 @@ float getShadowBias(vec3 worldNormal, float normalMask, float texelScale) {
     float noL = clamp(abs(dot(worldNormal, getShadowLightDirection())), 0.0, 1.0);
     float slope = sqrt(max(1.0 - noL * noL, 0.0)) / max(noL, 0.2);
     slope = mix(1.0, min(slope, SHADOW_MAX_SLOPE), clamp(normalMask, 0.0, 1.0));
-    float worldTexelSize = 2.0 * SHADOW_TEXEL_SIZE / max(abs(shadowProjection[0].x), 0.00001) * texelScale;
+    float worldTexelSize = 2.0 * SHADOW_TEXEL_SIZE / max(abs(shadowProjection[0].x) * getShadowRangeScale(far), 0.00001) * texelScale;
     float depthPerTexel = worldTexelSize * abs(shadowProjection[2].z) * 0.5;
     // Bound the light-space slope bias; screen derivatives jump across geometry edges.
     return depthPerTexel * (SHADOW_BIAS_TEXELS + slope * SHADOW_SLOPE_BIAS_TEXELS);
@@ -166,13 +166,15 @@ float getShadowEdgeFade(vec3 shadowPos) {
 
 // Circular fade around the player, so the shadow range ends softly instead of as a square.
 float getShadowDistanceFade(vec3 playerPos) {
-    return 1.0 - smoothstep(shadowDistance * SHADOW_FADE_START, shadowDistance * SHADOW_FADE_END, length(playerPos));
+    float range = getEffectiveShadowDistance(far);
+    return 1.0 - smoothstep(range * SHADOW_FADE_START, range * SHADOW_FADE_END, length(playerPos));
 }
 
 // Projects a player-space position into the distorted shadow map; returns the texel scale in w.
 vec4 getShadowSamplePosition(vec3 playerPos) {
     vec4 shadowClip = shadowProjection * shadowModelView * vec4(playerPos, 1.0);
     vec3 shadowPos = shadowClip.xyz / shadowClip.w;
+    shadowPos.xy *= getShadowRangeScale(far);
     float texelScale = getShadowDistortionTexelScale(shadowPos.xy);
     shadowPos.xy = distortShadowClip(shadowPos.xy);
     return vec4(shadowPos * 0.5 + 0.5, texelScale);

@@ -653,3 +653,34 @@
 - 원인: 바닐라 바다 물속 안개색(약 `#050533`)을 최대 채널로 정규화하면 빨강·초록이 약 0.1이라, 물빛 산란색이 `(0.028, 0.028, 0.28)`로 매우 어두웠다. 빨강 흡수(10블록에서 23% 남음)도 강했다. 기존 수중 tint가 더하던 밝기(`UNDERWATER_LIGHT_COLOR`)도 없어졌다.
 - [x] 조정: 공통 흡수 0.055→0.04, 색 흡수 0.04→0.02, 산란 밝기 0.28→0.6, 색상을 흰색 쪽으로 35% 밝힘, 밤·덮인 곳 최소 밝기 0.08/0.12→0.15/0.30. `UNDERWATER_BRIGHTNESS` 옵션(0.5~2.0)을 추가했다. 낮 물빛은 `(0.25, 0.25, 0.60)`이 되고, 10블록에서 빨강·초록 42%·파랑 67%가 남는다.
 - [x] 조정한 값을 사용자가 게임에서 확인했다(2026-11-22). 장면별 결과는 기록되지 않았다.
+
+## 2026-11-22 - 옵션 범위 확장과 렌더 거리 기반 자동 그림자 범위
+
+### 목표와 근거
+
+- 사용자 테스트에서 여러 옵션을 최대·최소까지 맞춰야 했다. 모든 수치 옵션의 선택값 목록을 양쪽으로 넓힌다.
+- 렌더 거리에 맞춰 그림자 범위와 대기 연무 거리를 자동으로 맞춘다. 로더의 `shadowDistance`는 상수라 실행 중 바꿀 수 없으므로, 셰이더 안에서 clip 좌표 배율로 실제 범위를 줄인다. 렌더 거리 기준은 기존 안개와 같은 `far` uniform이다.
+
+### 구현
+
+- [x] 27개 수치 옵션의 목록을 넓혔다. 기존 기본값은 모두 목록에 남겼고, `LAVA_EMISSION_INTENSITY`는 세 파일(`composite.fsh`, `composite1.fsh`, `final.fsh`)에서 같은 목록을 쓴다.
+- [x] 극단값 안전성: `VIGNETTE_OUTER` 최소 0.45(고정 inner 0.4보다 커야 smoothstep이 정의됨), `WATER_CLARITY` 최소 0.25(나눗셈), `UNDERWATER_FOG_DENSITY`·`FOG_DENSITY` 0은 안개 없음, 대비·채도 확장으로 생기는 음수는 ACES의 `max(color, 0)`에서 막힌다. 물 반사 강도 clamp를 1→2로 올렸다.
+- [x] `lib/shadow_settings.glsl`: `SHADOW_AUTO_DISTANCE`, `SHADOW_AUTO_DISTANCE_RATIO`, `getEffectiveShadowDistance(far)`(16블록~`shadowDistance`), `getShadowRangeScale(far)`. 기본 `shadowDistance` 160→256.
+- [x] `shadow.vsh`(`far` uniform 추가)와 `lib/shadows.glsl`의 샘플링에서 왜곡 전에 같은 배율을 곱한다. bias, 원형 감쇠, `final.fsh`의 대기 연무도 실제 범위를 쓴다.
+- [x] 옵션 화면, README, CHANGELOG를 갱신했다.
+
+### 검증 기록
+
+| 구분 | 방법 | 결과 | 비고 |
+|---|---|---|---|
+| 정적 검사 | 모든 옵션의 기본값이 새 목록에 포함되는지 스크립트로 확인, `far`가 각 프로그램에서 선언되는지(`shadow.vsh` 추가, `final.fsh` 기존), `shadow_settings.glsl` 함수가 uniform을 직접 참조하지 않는지, vertex와 sampling의 배율·왜곡 순서 일치, screen·sliders 연결, `git diff --check` | 통과 | - |
+| GPU 컴파일·링크 | - | 미실행 | 이 PC에 `glslangValidator` 없음 |
+| 실제 Iris 로딩 | 사용자가 `S-Shader-test.zip`으로 확인 | 문제 없음(사용자 보고) | 로그 원문은 기록되지 않음 |
+| 화면·성능 비교 | 사용자 확인 | 문제 없음(사용자 보고) | 장면별 결과와 FPS 수치는 기록되지 않음 |
+
+### 남은 확인
+
+- [x] 게임에서 적용 상태를 사용자가 확인했다(2026-11-22).
+- [ ] 렌더 거리 8·12·16·32청크에서 그림자 범위·선명도·감쇠 경계, 대기 연무 거리를 비교한다. 이동 중 그림자 흔들림이 늘지 않았는지 확인한다.
+- [ ] 렌더 거리가 길 때 `shadowDistance` 256의 그림자 패스 비용(FPS)을 확인한다.
+- [ ] 자주 쓰는 극단값(노출·대비·bloom·물 맑기 등)에서 검은 화면·NaN·과노출이 없는지 확인한다.

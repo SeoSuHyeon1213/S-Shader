@@ -47,7 +47,7 @@ S-Shader는 Iris/NeOculus 환경을 목표로 제작 중인 Minecraft 셰이더�
 옵션은 Iris/NeOculus 셰이더 옵션 화면에 직접 노출됩니다.
 
 - `SHADOW_MODE`: `0` = 고정 반경 Poisson PCF (기본값), `1` = 실험적 PCSS
-- `shadowDistance`: 그림자 투영 반경(블록). `32`, `48`, `64`, `96`, `128`, `160`(기본값), `192`, `256`, `320`, `384`, `512`. caster도 이 반경 안에서 렌더링하며 실제 범위는 게임 렌더 거리의 영향을 받습니다. 같은 해상도에서 거리를 늘리면 먼 그림자가 더 거칠어질 수 있습니다.
+- `shadowDistance`: 그림자 투영 반경(블록). `32`, `48`, `64`, `96`, `128`, `160`, `192`, `256`(기본값), `320`, `384`, `512`. 자동 거리(`SHADOW_AUTO_DISTANCE`)가 켜져 있으면 이 값은 최대치입니다. caster도 이 반경 안에서 렌더링하며 실제 범위는 게임 렌더 거리의 영향을 받습니다. 같은 해상도에서 거리를 늘리면 먼 그림자가 더 거칠어질 수 있습니다.
 - `shadowMapResolution`: 그림자 맵 해상도. `1024`, `2048`(기본값), `3072`, `4096`, `6144`, `8192`. 높은 값은 실험용이며 GPU 지원과 VRAM 여유가 필요합니다. 8192의 픽셀 수는 2048의 16배이므로 메모리·렌더링 비용이 크게 증가할 수 있습니다. 문제가 생기면 2048/4096으로 되돌립니다.
 - `WATER_REFLECTION_MODE`: `0` = 안정적인 sky/Fresnel 물 반사와 mirrored screen fallback, `1` = 안정 반사를 끄고 SSR 반사로 대체(기본값). SSR이 반사 대상을 찾지 못하거나 반사 방향이 화면 밖을 향하면 하늘 반사색을 사용합니다. 두 모드 모두 수평 수면에만 반사를 적용합니다.
 - `ENABLE_CONTACT_SHADOWS`: 가까운 거리 screen-space contact shadow on/off
@@ -56,14 +56,16 @@ S-Shader는 Iris/NeOculus 환경을 목표로 제작 중인 Minecraft 셰이더�
 - `ENABLE_WET_SCREEN_REFLECTIONS`: 젖은 바닥 screen-space reflection on/off
 - `ENABLE_WET_SPECULAR`: normal buffer와 material response 기반 젖은 표면 BRDF 하이라이트 on/off
 - `ENABLE_WATER_SURFACE`: 물 Fresnel/flow surface shading on/off
-- `SHADOW_STRENGTH`: 그림자 진하기 배율, `0.0`~`3.0`, 기본값 `1.0`. `0.0`은 그림자 어둡게 하기를 끄고, `1.0`보다 크면 더 어둡게 합니다. 그림자의 범위·선명도를 늘리는 옵션과는 별개이며 높은 값에서는 암부 디테일이 사라질 수 있습니다.
-- `PLANT_SHADOW_OPACITY`: 풀·꽃·두 칸 식물이 드리우는 그림자 농도, `0.58`~`1.0`, 기본값 `1.0`. 1보다 작으면 dither로 그림자를 성기게 해 빽빽한 풀밭의 그림자를 옅게 합니다.
+- `SHADOW_AUTO_DISTANCE`: `1`(기본값) = 그림자 범위를 `렌더 거리 × SHADOW_AUTO_DISTANCE_RATIO`(최소 16블록, 최대 `shadowDistance`)로 자동 조절, `0` = 항상 `shadowDistance` 사용. 범위가 줄면 같은 그림자 맵 해상도가 좁은 영역에 쓰여 그림자가 더 선명해지고, 그림자 감쇠와 대기 연무 거리도 같은 범위를 따릅니다.
+- `SHADOW_AUTO_DISTANCE_RATIO`: 자동 모드에서 렌더 거리 대비 그림자 범위, `0.25`~`1.0`, 기본값 `0.75`. 예: 렌더 거리 12청크(192블록) → 144블록, 16청크 → 192블록, 32청크 → 256블록(최대치).
+- `SHADOW_STRENGTH`: 그림자 진하기 배율, `0.0`~`5.0`, 기본값 `1.0`. `0.0`은 그림자 어둡게 하기를 끄고, `1.0`보다 크면 더 어둡게 합니다. 그림자의 범위·선명도를 늘리는 옵션과는 별개이며 높은 값에서는 암부 디테일이 사라질 수 있습니다.
+- `PLANT_SHADOW_OPACITY`: 풀·꽃·두 칸 식물이 드리우는 그림자 농도, `0.0`~`1.0`, 기본값 `1.0`. 1보다 작으면 dither로 그림자를 성기게 해 빽빽한 풀밭의 그림자를 옅게 합니다.
 - `WAVING_PLANTS`: 나뭇잎·풀·꽃·작물 바람 흔들림 on/off, 기본값 `1`
 - `WAVING_STRENGTH`: 흔들림 크기 배율, 기본값 `1.0`. 기본값에서 비가 올 때 최대 이동은 나뭇잎 약 0.09블록, 한 칸 식물 끝 약 0.18블록, 두 칸 식물 끝 약 0.36블록입니다.
 - `EXPOSURE`: 기본값 `-0.25`
 - `CONTRAST`: 기본값 `1.05`
 - `SATURATION`: 기본값 `1.0`
-- `SHARPNESS`: 장면 텍스처 선명도, `0.0`~`2.0`, 기본값 `0.0`(기존 화면 유지). 조명·색 보정 이전 장면에 4방향 unsharp mask를 적용하며 HUD는 대상이 아닙니다. 활성화하면 픽셀당 장면 읽기 4회가 추가됩니다. 큰 값은 텍스처 노이즈·윤곽선·이동 중 반짝임을 강조할 수 있습니다.
+- `SHARPNESS`: 장면 텍스처 선명도, `0.0`~`3.0`, 기본값 `0.0`(기존 화면 유지). 조명·색 보정 이전 장면에 4방향 unsharp mask를 적용하며 HUD는 대상이 아닙니다. 활성화하면 픽셀당 장면 읽기 4회가 추가됩니다. 큰 값은 텍스처 노이즈·윤곽선·이동 중 반짝임을 강조할 수 있습니다.
 
 색 보정 결과는 ACES 톤 매핑으로 압축됩니다. 장면 값은 HDR이 아닌 0~1 표시 색이라, ACES만 쓰면 흰색이 약 0.81에서 멈춥니다. 그래서 장면 값 `1.25`가 흰색 1.0이 되도록 정규화합니다. 이 흰색 기준도 `EXPOSURE`·`CONTRAST`로 같이 보정되므로, 옵션을 바꿔도 흰색이 다시 회색으로 눌리지 않습니다. 기존 옵션 파일에 `EXPOSURE`·`CONTRAST`·`SATURATION`이 저장되어 있으면 새 기본값이 적용되지 않으므로, 옵션 화면에서 기본값으로 되돌린 뒤 비교합니다.
 - `LIGHTING_STRENGTH`
@@ -75,16 +77,16 @@ S-Shader는 Iris/NeOculus 환경을 목표로 제작 중인 Minecraft 셰이더�
 - `CONTACT_SHADOW_INTENSITY`
 - `RAIN_REFLECTION_INTENSITY`
 - `WATER_REFRACTION`: `1`(기본값) = 물 밖에서 볼 때 굴절된 바닥과 색별 흡수로 물을 계산, `0` = 이전의 수심별 alpha 합성
-- `WATER_CLARITY`: 물 맑기, `0.5`~`3.0`, 기본값 `1.0`. 클수록 빛이 더 깊이 들어가 바닥이 멀리까지 보입니다.
-- `WATER_REFRACTION_STRENGTH`: 물결에 의한 바닥 일그러짐 세기, `0.0`~`2.0`, 기본값 `1.0`
-- `UNDERWATER_FOG_DENSITY`: 물속 시점의 안개 농도, `0.5`~`3.0`, 기본값 `1.0`. `WATER_CLARITY`도 물속 가시거리에 함께 적용됩니다.
-- `WATER_WAVE_STRENGTH`: 물결 노멀 세기, `0.0`~`2.0`, 기본값 `1.0`. 비가 오면 최대 1.5배까지 강해집니다.
+- `WATER_CLARITY`: 물 맑기, `0.25`~`6.0`, 기본값 `1.0`. 클수록 빛이 더 깊이 들어가 바닥이 멀리까지 보입니다.
+- `WATER_REFRACTION_STRENGTH`: 물결에 의한 바닥 일그러짐 세기, `0.0`~`4.0`, 기본값 `1.0`
+- `UNDERWATER_FOG_DENSITY`: 물속 시점의 안개 농도, `0.0`~`6.0`(`0.0`이면 끔), 기본값 `1.0`. `WATER_CLARITY`도 물속 가시거리에 함께 적용됩니다.
+- `WATER_WAVE_STRENGTH`: 물결 노멀 세기, `0.0`~`4.0`, 기본값 `1.0`. 비가 오면 최대 1.5배까지 강해집니다.
 - `WATER_REFLECTION_INTENSITY`: 물 반사 강도의 기준값, 기본값 `0.6`. 수심에 따라 배율이 적용되며, 최종 반사율은 Schlick Fresnel(수직으로 내려다보면 2%, 비스듬할수록 증가)과 수면 방향의 감쇠를 거칩니다. 기본값에서 깊은 물을 아주 비스듬히 보면 거의 완전히 반사합니다. [Shallow / Deep Water](#shallow--deep-water) 참고
-- `BLOOM_INTENSITY`: 빛 번짐 강도, `0.0`~`3.0`, 기본값 `0.16` 유지. 큰 값은 태양·횃불·용암 번짐과 하이라이트 과노출을 강화합니다. 번짐 반경이 아니라 합성 강도입니다.
+- `BLOOM_INTENSITY`: 빛 번짐 강도, `0.0`~`5.0`, 기본값 `0.16` 유지. 큰 값은 태양·횃불·용암 번짐과 하이라이트 과노출을 강화합니다. 번짐 반경이 아니라 합성 강도입니다.
 - `BLOOM_THRESHOLD`
 - `FOG_DENSITY`
 - `FOG_START`
-- `AERIAL_FOG_STRENGTH`: 블록 거리 기반 대기 연무 세기, 기본값 `0.45`, `0.0`이면 끔. `shadowDistance`의 40% 거리부터 서서히 짙어져 그림자 범위 밖 지형의 대비를 낮춥니다.
+- `AERIAL_FOG_STRENGTH`: 블록 거리 기반 대기 연무 세기, `0.0`~`2.0`, 기본값 `0.45`, `0.0`이면 끔. 실제 그림자 범위(자동 거리 적용 후)의 40% 거리부터 서서히 짙어져 그림자 범위 밖 지형의 대비를 낮춥니다.
 - `VIGNETTE_OUTER`
 
 ## Buffer Layout
@@ -121,7 +123,7 @@ bloom은 `composite`에서 가로, `composite1`에서 세로로 나눠 blur합�
 - `gbuffers_clouds`: 바닐라 구름 texture alpha를 유지하면서 RGB를 sky color 체계로 보정
 - `gbuffers_skytextured`: 해, 달, 별 texture를 sky color 기반으로 tint
 - `final.fsh`: 지형 fog를 `fogColor` uniform 대신 `getSkyFogColor()` 기반으로 적용
-- 렌더 거리 끝의 fog와 별도로, `shadowDistance`에 맞춘 블록 거리 대기 연무(`AERIAL_FOG_STRENGTH`)를 같은 fog 색으로 합성. 물속 시점에는 적용하지 않음
+- 렌더 거리 끝의 fog와 별도로, 실제 그림자 범위에 맞춘 블록 거리 대기 연무(`AERIAL_FOG_STRENGTH`)를 같은 fog 색으로 합성. 물속 시점에는 적용하지 않음
 - `depth >= 1.0` 하늘 영역에는 별도 fog 덧칠을 최소화해 하늘 층 분리를 줄임
 
 ## Shadow Status
@@ -134,12 +136,13 @@ bloom은 `composite`에서 가로, `composite1`에서 세로로 나눠 blur합�
 - `SHADOW_MODE = 0`: 중심 1곳과 고정 Poisson 8곳, 총 9개 필터 위치의 PCF
 - `SHADOW_MODE = 1`: 8-sample blocker search 후 같은 9개 위치로 필터링하는 PCSS. blocker를 찾지 못하면 PCF로 대체
 - `shadowMapResolution = 2048` 기본값, 1024~8192 선택 가능(6144/8192는 고비용 실험용)
-- `shadowDistance = 160.0` 기본값, 게임 내 셰이더 옵션에서 32~512블록으로 조절 가능
+- `shadowDistance = 256.0` 기본값, 게임 내 셰이더 옵션에서 32~512블록으로 조절 가능
+- 자동 거리: 로더의 그림자 투영은 항상 `shadowDistance`를 덮으므로, `shadow.vsh`와 final 샘플링이 같은 배율(`shadowDistance / 실제 범위`)로 clip 좌표를 확대해 실제 범위에 맞춥니다. bias도 같은 배율을 반영합니다. 그림자 caster는 로더가 여전히 `shadowDistance` 반경까지 렌더링하므로, 렌더 거리가 길 때 성능이 부족하면 `shadowDistance` 자체를 낮춥니다.
 - `shadowDistanceRenderMul = 1.0`으로 그림자 caster를 `shadowDistance` 안에서만 렌더링
 - `shadowIntervalSize = 8.0`
 - 위 설정과 그림자 왜곡 함수는 `lib/shadow_settings.glsl`에 선언하고 shadow/final 패스에서 공유
 - 플레이어 중심 그림자 왜곡(`SHADOW_DISTORTION = 0.85`): 그림자 맵 해상도를 가까운 곳에 몰아 줍니다. 2048·160블록 기준 한 텍셀은 플레이어 근처 약 0.02블록, 80블록 거리 약 0.34블록, 범위 끝 약 1블록입니다. bias는 위치별 텍셀 크기에 맞춰 조정합니다.
-- `shadowDistance`의 72~94% 구간에서 플레이어 기준 원형으로 그림자를 줄여, 그림자 범위가 사각형으로 끊기지 않게 함. 비 노출 판정도 같은 감쇠를 사용
+- 실제 그림자 범위의 72~94% 구간에서 플레이어 기준 원형으로 그림자를 줄여, 그림자 범위가 사각형으로 끊기지 않게 함. 비 노출 판정도 같은 감쇠를 사용
 - nearest 깊이 샘플을 비교한 뒤 결과를 bilinear 보간해 깊이 경계의 가짜 표면과 텍셀 단위 튐 완화
 - 화면 미분 대신 world normal과 실제 광원 방향·투영 크기로 제한된 slope bias 계산
 - 낮은 wet response 재질도 그림자를 받도록 receiver 존재 여부와 wet response 강도 분리
@@ -188,7 +191,7 @@ bloom은 `composite`에서 가로, `composite1`에서 세로로 나눠 blur합�
 - 물 표면과 depthtex1 불투명 바닥의 world-space 높이 차이에 기반한 수심별 alpha/반사/색 흡수
 - `WATER_REFRACTION = 1`: `deferred`가 복사한 불투명 장면(`colortex6`)을 물결 노멀로 비틀어 읽고, 시선 방향의 물속 경로 길이에 따라 채널별로 흡수합니다(Beer–Lambert). 흡수 계수는 모든 채널 공통 0.15/블록에 바이옴 물색(정점 색)의 부족한 채널을 더해, 늪은 탁하고 따뜻한 바다는 맑게 보입니다. 일그러짐은 수심 3블록까지 커지고 거리에 따라 줄며, 물보다 앞에 있는 물체를 읽게 되면 비틀지 않은 바닥으로 대체합니다. 수면에는 최소 15%의 물색이 남습니다. 물속에서 수면을 올려다볼 때는 아직 기존 alpha 합성입니다.
 - 물속 시점(`isEyeInWater == 1`)에서는 지상 안개·대기 연무 대신 거리 기반 채널별 흡수 안개를 적용합니다. 색과 맑기는 바닐라가 바이옴별로 주고 경계에서 섞어 주는 물속 안개색(`fogColor`)의 색상에서 얻습니다. 파랑 비중이 낮은 물(늪 등)은 가시거리를 0.4배로 줄입니다. 기본값에서 맑은 바다는 10블록에서 빨강·초록 약 42%, 파랑 약 67%가 남고, 40블록에서 파랑 약 20%가 남습니다. 바닐라 물속 안개색은 거의 순수한 파랑이라 그대로 쓰면 검게 보이므로, 물빛은 그 색상을 흰색 쪽으로 35% 밝힌 뒤 사용합니다. 물빛 밝기는 낮/밤과 눈 위치의 하늘빛(`eyeBrightnessSmooth`)을 따라 깊거나 덮인 곳에서 어두워지며, 밤은 낮의 15%, 하늘빛이 없는 곳은 30%까지 내려갑니다.
-- `UNDERWATER_BRIGHTNESS`: 물속에서 보이는 물빛 밝기, `0.5`~`2.0`, 기본값 `1.0`
+- `UNDERWATER_BRIGHTNESS`: 물속에서 보이는 물빛 밝기, `0.25`~`4.0`, 기본값 `1.0`
 - 폭포/수직 물기둥의 flow/absorption 중심 표현
 
 향후 기획:

@@ -8,6 +8,7 @@ uniform mat4 shadowModelViewInverse;
 uniform vec3 cameraPosition;
 uniform float frameTimeCounter;
 uniform float rainStrength;
+uniform float far;
 
 varying vec2 texCoord;
 varying vec4 vertexColor;
@@ -20,7 +21,7 @@ const float WET_FOLIAGE_ID = 11103.0;
 const float WET_GLASS_ID = 11104.0;
 const float WET_CROP_ID = 11105.0;
 
-#define PLANT_SHADOW_OPACITY 1.0 // Cast shadow opacity of grass, flowers and tall plants [0.58 0.7 0.8 0.9 1.0]
+#define PLANT_SHADOW_OPACITY 1.0 // Cast shadow opacity of grass, flowers and tall plants [0.0 0.2 0.4 0.58 0.7 0.8 0.9 1.0]
 
 #include "/lib/shadow_settings.glsl"
 #include "/lib/waving.glsl"
@@ -49,8 +50,8 @@ void main() {
     if (dot(waveOffset, waveOffset) > 0.0) {
         gl_Position = gl_ProjectionMatrix * (shadowModelView * vec4(playerPos + waveOffset, 1.0));
     }
-    // The shadow projection is orthographic (w = 1), so distorting xy here matches final sampling.
-    gl_Position.xy = distortShadowClip(gl_Position.xy);
+    // The shadow projection is orthographic (w = 1), so zooming and distorting xy here matches final sampling.
+    gl_Position.xy = distortShadowClip(gl_Position.xy * getShadowRangeScale(far));
     texCoord = (gl_TextureMatrix[0] * gl_MultiTexCoord0).xy;
     vertexColor = gl_Color;
 

@@ -3,7 +3,7 @@ uniform int heldBlockLightValue;
 uniform int heldBlockLightValue2;
 uniform mat4 gbufferModelViewInverse;
 
-#define TORCH_LIGHT_INTENSITY 1.0 // Held light level multiplier [0.0 0.25 0.5 0.65 0.75 0.85 1.0 1.15 1.3 1.5]
+#define TORCH_LIGHT_INTENSITY 1.0 // Held light level multiplier [0.0 0.25 0.5 0.65 0.75 0.85 1.0 1.15 1.3 1.5 1.75 2.0 2.5 3.0]
 
 vec2 getLocalLightmapCoord(vec2 originalCoord, vec3 viewPosition) {
     float sourceLevel = max(float(heldBlockLightValue), float(heldBlockLightValue2));

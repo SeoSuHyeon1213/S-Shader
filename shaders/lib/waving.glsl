@@ -1,6 +1,6 @@
 // Wind sway for leaves and plants, shared by terrain and shadow passes so shadows follow the motion.
 #define WAVING_PLANTS 1 // Leaf and plant wind sway [0 1]
-#define WAVING_STRENGTH 1.0 // Wind sway amount [0.25 0.5 0.75 1.0 1.25 1.5 2.0]
+#define WAVING_STRENGTH 1.0 // Wind sway amount [0.0 0.25 0.5 0.75 1.0 1.25 1.5 2.0 2.5 3.0 4.0]
 
 // Keep these IDs in sync with block.properties.
 const float WAVING_CROP_ID = 11105.0;

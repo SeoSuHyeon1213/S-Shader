@@ -10,7 +10,7 @@ uniform float viewHeight;
 
 /* DRAWBUFFERS:1 */
 
-#define LAVA_EMISSION_INTENSITY 1.0 // Lava emission strength [0.0 0.5 0.75 1.0 1.25 1.5 2.0]
+#define LAVA_EMISSION_INTENSITY 1.0 // Lava emission strength [0.0 0.25 0.5 0.75 1.0 1.25 1.5 2.0 2.5 3.0 4.0]
 
 // Vertical half of the separable bloom; offsets land on texel centers, so the result matches the 5x5 kernel.
 void main() {
