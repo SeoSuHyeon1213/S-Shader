@@ -573,3 +573,28 @@
 - [x] 게임에서 적용 상태를 사용자가 확인했다(2026-11-21).
 - [ ] 잔잔한 물·강·폭포·비 오는 날, `WATER_REFLECTION_MODE` 0/1에서 물결 모양과 반복·이음새 여부를 비교한다.
 - [ ] 먼 수면의 반짝임과 FPS를 확인한다. 월드 좌표가 매우 큰 위치(수백만 블록)에서는 float 정밀도로 물결이 거칠어질 수 있다.
+
+### 2단계 - 굴절과 바이옴별 색 흡수
+
+근거: 물은 수심별 alpha(0.35~0.70)로 바닥 위에 합성되기만 해서 굴절이 없고, 깊이에 따라 빨강부터 사라지는 색별 흡수와 바이옴별 맑기 차이가 없었다. 물 패스는 자신이 쓰는 `colortex0`을 읽을 수 없으므로, 반투명 패스 전에 실행되는 `deferred`에서 불투명 장면을 복사한다.
+
+- [x] `deferred.vsh/fsh`: `colortex0`을 `colortex6`(RGBA8, `composite.fsh` 지시문)에 복사한다.
+- [x] `lib/water_depth.glsl`: `WATER_REFRACTION`, `WATER_CLARITY`, `WATER_REFRACTION_STRENGTH` 옵션과 `getWaterAbsorption`(공통 0.15/블록 + `-log(정규화한 바이옴 물색) × 0.25`).
+- [x] `gbuffers_water.fsh`: 물 밖 시점의 물 픽셀만 굴절 좌표로 `colortex6`을 읽고, `depthtex1` 바닥까지의 시선 경로 길이로 채널별 투과율을 계산해 alpha 1로 쓴다. 굴절 좌표가 물 앞의 물체에 닿으면 원래 좌표를 쓴다. 바닥이 없으면 경로 64블록으로 본다.
+- [x] AGENTS 버퍼 계약(`colortex6`과 물 alpha 규칙), README, CHANGELOG, 옵션 화면을 갱신했다.
+
+| 구분 | 방법 | 결과 | 비고 |
+|---|---|---|---|
+| 정적 검사 | 새 패스의 varying·`DRAWBUFFERS:6`, `colortex6` 지시문 위치, 물 패스에서 사용하는 uniform 선언(`colortex6`, `depthtex1`, `gbufferProjectionInverse`, `gbufferModelViewInverse`), 옵션 정의·screen·sliders 연결, `git diff --check` | 통과 | - |
+| GPU 컴파일·링크 | - | 미실행 | 이 PC에 `glslangValidator` 없음 |
+| 실제 Iris 로딩 | 사용자가 `S-Shader-test.zip`으로 확인 | 문제 없음(사용자 보고) | 로그 원문은 기록되지 않음 |
+| 화면·성능 비교 | 사용자 확인 | 문제 없음(사용자 보고) | 바이옴별 결과와 FPS 수치는 기록되지 않음 |
+
+예상 수치(`WATER_CLARITY = 1`, 수직 시선): 바다 물색 기준 2블록에서 파랑 약 73%·빨강 약 37%, 12블록에서 파랑 약 16%가 남는다. 늪은 4블록에서 약 25% 수준이다.
+
+남은 확인:
+
+- [x] 게임에서 적용 상태를 사용자가 확인했다(2026-11-21).
+- [ ] 바다·따뜻한 바다·늪·강에서 바닥 보임과 색, 물가 경계, 물결 아래 바닥 일그러짐, 폭포, 비스듬한 시선을 비교한다.
+- [ ] `WATER_REFRACTION` 0/1, `WATER_REFLECTION_MODE` 0/1 조합과 FPS를 비교한다.
+- [ ] 깊은 물이 너무 밝거나 어두우면 `final.fsh`의 수심 흡수(`applyWaterDepthAbsorption`)와 중복되는지 확인하고 조정한다.

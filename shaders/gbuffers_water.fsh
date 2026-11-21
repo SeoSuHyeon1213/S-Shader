@@ -3,6 +3,7 @@
 uniform sampler2D texture;
 uniform sampler2D lightmap;
 uniform sampler2D depthtex1; // opaque scene copied before translucent water
+uniform sampler2D colortex6; // opaque scene color copied by deferred
 uniform float viewWidth;
 uniform float viewHeight;
 uniform int isEyeInWater;
@@ -28,6 +29,11 @@ varying float isWater;
 /* DRAWBUFFERS:0235 */
 
 const float WATER_FRESNEL_ALPHA_BOOST = 0.06;
+
+vec3 getOpaqueViewPosition(vec2 uv, float depth) {
+    vec4 viewPos = gbufferProjectionInverse * vec4(vec3(uv, depth) * 2.0 - 1.0, 1.0);
+    return viewPos.xyz / viewPos.w;
+}
 
 float getWaterSpecular(vec3 normal, float ripple) {
     vec3 viewDir = vec3(0.0, 0.0, 1.0);
@@ -78,6 +84,33 @@ void main() {
     }
     float waterAlpha = clamp(baseAlpha + fresnel * WATER_FRESNEL_ALPHA_BOOST, 0.0, 1.0);
     float outAlpha = mix(albedo.a, waterAlpha, isWater);
+#if WATER_REFRACTION == 1
+    // From above, the eye sees the refracted floor faded per channel along the underwater path plus the
+    // water's own color, so the result replaces the scene instead of alpha blending over it.
+    if (isWater > 0.5 && isEyeInWater == 0) {
+        vec2 screenUv = gl_FragCoord.xy / vec2(viewWidth, viewHeight);
+        float surfaceColumn = getWaterColumnDepth(depthtex1, screenUv, viewDir, gbufferProjectionInverse, gbufferModelViewInverse);
+        // Shallow edges barely bend the floor; distortion grows with depth and shrinks with distance.
+        vec2 rippleTilt = (waterNormal - normalize(viewNormal)).xy;
+        float depthScale = clamp(surfaceColumn / WATER_REFRACTION_DEPTH_FULL, 0.0, 1.0);
+        vec2 refractUv = screenUv + rippleTilt * WATER_REFRACTION_UV_SCALE * WATER_REFRACTION_STRENGTH * depthScale / (1.0 + length(viewDir) / 16.0);
+        refractUv = clamp(refractUv, vec2(0.001), vec2(0.999));
+        float floorDepth = texture2D(depthtex1, refractUv).r;
+        vec3 floorViewPos = getOpaqueViewPosition(refractUv, floorDepth);
+        // An offset that lands on something in front of the water (banks, mobs) falls back to the unrefracted floor.
+        if (floorViewPos.z > viewDir.z - 0.01) {
+            refractUv = screenUv;
+            floorDepth = texture2D(depthtex1, refractUv).r;
+            floorViewPos = getOpaqueViewPosition(refractUv, floorDepth);
+        }
+        float pathLength = floorDepth >= 1.0 ? WATER_MISSING_FLOOR_PATH : distance(floorViewPos, viewDir);
+        float surfaceOpacity = WATER_SURFACE_MIN_OPACITY + fresnel * WATER_FRESNEL_ALPHA_BOOST;
+        vec3 transmittance = exp(-getWaterAbsorption(glColor.rgb) * pathLength) * (1.0 - surfaceOpacity);
+        vec3 floorColor = texture2D(colortex6, refractUv).rgb;
+        outColor = floorColor * transmittance + waterColor * (1.0 - transmittance);
+        outAlpha = 1.0;
+    }
+#endif
 
     gl_FragData[0] = vec4(outColor, outAlpha);
 

@@ -16,7 +16,8 @@ uniform float viewHeight;
 // Buffer formats are loader directives; keep each one alone on its line inside the block comment.
 // colortex0 = scene color, colortex1 = bloom (16F reduces blur banding),
 // colortex2 = floor/wall/lava/water masks, colortex3 = encoded world normal + valid mask,
-// colortex4 = horizontal lava halo between composite and composite1.
+// colortex4 = horizontal lava halo between composite and composite1,
+// colortex6 = opaque scene copied by deferred for water refraction.
 /*
 const int colortex0Format = RGBA8;
 const int colortex1Format = RGBA16F;
@@ -26,6 +27,7 @@ const int colortex4Format = RGBA16F;
 const int colortex5Format = RGBA16F;
 const bool colortex5Clear = true;
 const vec4 colortex5ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
+const int colortex6Format = RGBA8;
 */
 
 #define BLOOM_THRESHOLD 0.8 // Bloom threshold [0.4 0.5 0.6 0.7 0.8 0.9 1.0 1.1 1.2 1.4 1.6]

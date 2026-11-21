@@ -74,6 +74,9 @@ S-Shader는 Iris/NeOculus 환경을 목표로 제작 중인 Minecraft 셰이더�
 - `LAVA_EMISSION_INTENSITY`: 용암 자체 발광과 전용 bloom 강도, 기본값 `1.0`
 - `CONTACT_SHADOW_INTENSITY`
 - `RAIN_REFLECTION_INTENSITY`
+- `WATER_REFRACTION`: `1`(기본값) = 물 밖에서 볼 때 굴절된 바닥과 색별 흡수로 물을 계산, `0` = 이전의 수심별 alpha 합성
+- `WATER_CLARITY`: 물 맑기, `0.5`~`3.0`, 기본값 `1.0`. 클수록 빛이 더 깊이 들어가 바닥이 멀리까지 보입니다.
+- `WATER_REFRACTION_STRENGTH`: 물결에 의한 바닥 일그러짐 세기, `0.0`~`2.0`, 기본값 `1.0`
 - `WATER_WAVE_STRENGTH`: 물결 노멀 세기, `0.0`~`2.0`, 기본값 `1.0`. 비가 오면 최대 1.5배까지 강해집니다.
 - `WATER_REFLECTION_INTENSITY`: 물 반사 강도의 기준값, 기본값 `0.6`. 수심에 따라 배율이 적용되며 최종 반사율은 Fresnel과 수면 방향의 감쇠를 거칩니다. [Shallow / Deep Water](#shallow--deep-water) 참고
 - `BLOOM_INTENSITY`: 빛 번짐 강도, `0.0`~`3.0`, 기본값 `0.16` 유지. 큰 값은 태양·횃불·용암 번짐과 하이라이트 과노출을 강화합니다. 번짐 반경이 아니라 합성 강도입니다.
@@ -94,11 +97,12 @@ S-Shader는 Iris/NeOculus 환경을 목표로 제작 중인 Minecraft 셰이더�
 - `colortex3.rgb`: encoded world normal
 - `colortex3.a`: valid normal mask
 - `colortex4.rgb`: composite에서 composite1로 넘기는 용암 halo 가로 blur 중간값
+- `colortex6.rgb`: `deferred` 패스가 물을 그리기 전에 복사한 불투명 장면. 물 굴절에 사용합니다.
 - `colortex5.rgb/a`: 태양 그림자에서 분리할 설치·손 블록광 / 설치 횃불 발광부 마스크. 손은 alpha -1−발광 마스크로 구분합니다(-1은 비발광, -2는 완전 발광).
 
 bloom은 `composite`에서 가로, `composite1`에서 세로로 나눠 blur합니다. 5×5 bloom·3×3 용암 halo를 유지하며, 횃불 마스크를 포함한 bloom 관련 텍스처 읽기는 픽셀당 29회입니다.
 
-버퍼 형식(`colortex0` RGBA8, `colortex1` RGBA16F, `colortex2` RGBA8, `colortex3` RGBA16F, `colortex4` RGBA16F, `colortex5` RGBA16F)은 `composite.fsh`의 블록 주석 안에 로더 지시문으로 선언합니다. `shaders.properties`의 `colortexNFormat` 키는 로더가 읽지 않으므로 사용하지 않습니다.
+버퍼 형식(`colortex0` RGBA8, `colortex1` RGBA16F, `colortex2` RGBA8, `colortex3` RGBA16F, `colortex4` RGBA16F, `colortex5` RGBA16F, `colortex6` RGBA8)은 `composite.fsh`의 블록 주석 안에 로더 지시문으로 선언합니다. `shaders.properties`의 `colortexNFormat` 키는 로더가 읽지 않으므로 사용하지 않습니다.
 
 ### 횃불 조명
 
@@ -180,6 +184,7 @@ bloom은 `composite`에서 가로, `composite1`에서 세로로 나눠 blur합�
 - 20-step SSR ray march와 6-step binary refinement
 - 9-tap roughness blur 기반 SSR reflection filtering
 - 물 표면과 depthtex1 불투명 바닥의 world-space 높이 차이에 기반한 수심별 alpha/반사/색 흡수
+- `WATER_REFRACTION = 1`: `deferred`가 복사한 불투명 장면(`colortex6`)을 물결 노멀로 비틀어 읽고, 시선 방향의 물속 경로 길이에 따라 채널별로 흡수합니다(Beer–Lambert). 흡수 계수는 모든 채널 공통 0.15/블록에 바이옴 물색(정점 색)의 부족한 채널을 더해, 늪은 탁하고 따뜻한 바다는 맑게 보입니다. 일그러짐은 수심 3블록까지 커지고 거리에 따라 줄며, 물보다 앞에 있는 물체를 읽게 되면 비틀지 않은 바닥으로 대체합니다. 수면에는 최소 15%의 물색이 남습니다. 물속 시점은 아직 기존 alpha 합성입니다.
 - 폭포/수직 물기둥의 flow/absorption 중심 표현
 
 향후 기획:

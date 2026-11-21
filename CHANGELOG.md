@@ -4,6 +4,19 @@ All notable changes to this shader pack will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 2026-11-21 - Water Refraction and Biome Absorption
+
+### Added
+
+- `deferred` pass copies the opaque scene into `colortex6` (RGBA8) before translucents.
+- With `WATER_REFRACTION = 1` (default), water seen from above samples that copy at a ripple-distorted position and fades it per channel along the underwater view path (Beer-Lambert). Absorption is a shared 0.15 per block plus the channels missing from the biome water color, so swamp water turns murky and warm-ocean water stays clear. The result replaces the scene (alpha 1) instead of blending.
+- Distortion grows over the first 3 blocks of depth and shrinks with distance; samples that land on something in front of the water fall back to the unrefracted floor.
+- Options: `WATER_REFRACTION` (0 restores the previous alpha blending), `WATER_CLARITY`, `WATER_REFRACTION_STRENGTH`.
+
+### Test Notes
+
+- Checked in game by the user with the test pack. Per-biome results, shoreline edges, waterfalls and FPS are not recorded. The underwater view still uses the previous blending (phase 4).
+
 ## 2026-11-21 - World-Space Water Waves
 
 ### Changed
