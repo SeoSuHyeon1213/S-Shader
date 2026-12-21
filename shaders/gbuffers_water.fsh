@@ -26,9 +26,14 @@ varying float isWater;
 #include "/lib/local_light.glsl"
 #include "/lib/water_waves.glsl"
 
+#define WATER_TEXTURE_STRENGTH 0.0 // Vanilla water texture pattern: 0 = smooth surface, 1 = full texture [0.0 0.1 0.25 0.5 0.75 1.0]
+
 /* DRAWBUFFERS:0235 */
 
 const float WATER_FRESNEL_ALPHA_BOOST = 0.06;
+const float WATER_TEXTURE_AVERAGE = 0.69;         // mean of the vanilla water texture, so removing the pattern keeps the water color
+const float WATER_TEXTURE_MIN_VERTICAL = 0.5;     // waterfalls keep part of the pattern to show the flow
+const float WATER_TEXTURE_MIN_UNDERWATER = 0.25;  // keeps the surface recognizable from below
 
 vec3 getOpaqueViewPosition(vec2 uv, float depth) {
     vec4 viewPos = gbufferProjectionInverse * vec4(vec3(uv, depth) * 2.0 - 1.0, 1.0);
@@ -42,6 +47,13 @@ void main() {
     vec2 effectiveLmCoord = getLocalLightmapCoord(lmCoord, viewDir);
     vec3 lightColor = texture2D(lightmap, effectiveLmCoord).rgb;
     vec3 worldBaseNormal = normalize((gbufferModelViewInverse * vec4(normalize(viewNormal), 0.0)).xyz);
+    // Only water loses its texture pattern; glass and ice keep theirs.
+    if (isWater > 0.5) {
+        float verticalFace = smoothstep(0.30, 0.86, 1.0 - abs(worldBaseNormal.y));
+        float textureStrength = max(WATER_TEXTURE_STRENGTH, verticalFace * WATER_TEXTURE_MIN_VERTICAL);
+        if (isEyeInWater == 1) textureStrength = max(textureStrength, WATER_TEXTURE_MIN_UNDERWATER);
+        albedo.rgb = mix(glColor.rgb * WATER_TEXTURE_AVERAGE, albedo.rgb, textureStrength);
+    }
     // Only water ripples; glass and ice keep their flat face normal.
     float waveHeight = 0.0;
     vec3 worldWaterNormal = worldBaseNormal;
