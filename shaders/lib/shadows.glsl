@@ -15,10 +15,14 @@ const float SHADOW_BIAS_TEXELS = 0.6;
 const float SHADOW_SLOPE_BIAS_TEXELS = 2.4;
 const float SHADOW_MAX_SLOPE = 1.5;
 const float SHADOW_DISTANCE_BIAS = 0.0015;
-const float SHADOW_NORMAL_OFFSET_TEXELS = 1.2; // added to the filter radius; covers the bilinear footprint of the outer taps
-const float SHADOW_OFFSET_BIAS_TEXELS = 1.0;   // depth bias left once the normal offset handles the slope
+const float SHADOW_NORMAL_OFFSET_TEXELS = 0.3; // small, so low objects such as grass keep their shadow length
+const float SHADOW_OFFSET_BIAS_TEXELS = 0.5;   // depth bias left once the receiver gradient handles the slope
+const float SHADOW_GRADIENT_MIN_NOL = 0.02;    // keeps the receiver gradient finite on walls parallel to the light
 const float SHADOW_SOLID_FACE_MIN = 0.9999;    // axis-aligned block faces; excludes crossed plants and rippled water
-const float SHADOW_GRAZING_FADE = 0.12;        // walls this close to parallel with the light turn into even shade
+const float SHADOW_GRAZING_FADE = 0.12;        // walls this close to parallel with the light get even partial shade
+const float SHADOW_GRAZING_LIGHT = 0.5;        // light left on a wall exactly parallel to the light, e.g. east and west walls at noon
+const float SHADOW_GRAZING_BACK = 0.072;       // the partial light fades out by this angle on the far side
+const float SHADOW_PARALLEL_MIN_NOL = 0.03;    // below this the receiver gradient is too steep to use
 const float SHADOW_EDGE_FADE = 0.045;
 const float SHADOW_STABLE_PCF_RADIUS = 0.95;
 const float SHADOW_SOFT_WORLD_RADIUS = 0.10; // blocks at softness 1; constant in the world instead of per texel
@@ -77,19 +81,26 @@ float getShadowBias(vec3 worldNormal, float normalMask, float texelScale, float 
     return depthPerTexel * (SHADOW_BIAS_TEXELS + slope * SHADOW_SLOPE_BIAS_TEXELS + wideBias);
 }
 
-float sampleShadowMap(vec3 shadowPos, vec2 offset, float bias) {
+// Receiver depth at a shadow map position, following the slope of a flat receiver (depth per UV). It only moves
+// toward the light, so taps past the edge of the face do not pick up false shadows from the surface behind it.
+float getReceiverDepth(vec3 shadowPos, vec2 uv, float bias, vec2 gradient) {
+    return shadowPos.z - bias + min(dot(gradient, uv - shadowPos.xy), 0.0);
+}
+
+float sampleShadowMap(vec3 shadowPos, vec2 offset, float bias, vec2 gradient) {
     vec2 sampleUv = shadowPos.xy + offset * SHADOW_TEXEL_SIZE;
     vec2 texelPos = sampleUv / SHADOW_TEXEL_SIZE - 0.5;
     vec2 fraction = fract(texelPos);
     vec2 baseUv = (floor(texelPos) + 0.5) * SHADOW_TEXEL_SIZE;
     vec2 minUv = vec2(SHADOW_TEXEL_SIZE * 0.5);
     vec2 maxUv = vec2(1.0) - minUv;
-    float receiverDepth = shadowPos.z - bias;
+    vec2 stepX = vec2(SHADOW_TEXEL_SIZE, 0.0);
+    vec2 stepY = vec2(0.0, SHADOW_TEXEL_SIZE);
     // Compare nearest depths first, then interpolate visibility, never raw depth.
-    float s00 = step(receiverDepth, texture2D(shadowtex0, clamp(baseUv, minUv, maxUv)).r);
-    float s10 = step(receiverDepth, texture2D(shadowtex0, clamp(baseUv + vec2(SHADOW_TEXEL_SIZE, 0.0), minUv, maxUv)).r);
-    float s01 = step(receiverDepth, texture2D(shadowtex0, clamp(baseUv + vec2(0.0, SHADOW_TEXEL_SIZE), minUv, maxUv)).r);
-    float s11 = step(receiverDepth, texture2D(shadowtex0, clamp(baseUv + vec2(SHADOW_TEXEL_SIZE), minUv, maxUv)).r);
+    float s00 = step(getReceiverDepth(shadowPos, baseUv, bias, gradient), texture2D(shadowtex0, clamp(baseUv, minUv, maxUv)).r);
+    float s10 = step(getReceiverDepth(shadowPos, baseUv + stepX, bias, gradient), texture2D(shadowtex0, clamp(baseUv + stepX, minUv, maxUv)).r);
+    float s01 = step(getReceiverDepth(shadowPos, baseUv + stepY, bias, gradient), texture2D(shadowtex0, clamp(baseUv + stepY, minUv, maxUv)).r);
+    float s11 = step(getReceiverDepth(shadowPos, baseUv + stepX + stepY, bias, gradient), texture2D(shadowtex0, clamp(baseUv + stepX + stepY, minUv, maxUv)).r);
     return mix(mix(s00, s10, fraction.x), mix(s01, s11, fraction.x), fraction.y);
 }
 
@@ -117,16 +128,16 @@ vec2 getPoissonShadowOffset(int index) {
     return vec2( 0.185, -0.893);
 }
 
-float samplePoissonShadow(vec3 shadowPos, float bias, float radius, int sampleCount) {
+float samplePoissonShadow(vec3 shadowPos, float bias, vec2 gradient, float radius, int sampleCount) {
     float angle = 0.0; // Fixed kernel keeps PCF stable while the camera moves.
-    float visibility = sampleShadowMap(shadowPos, vec2(0.0), bias) * 1.35;
+    float visibility = sampleShadowMap(shadowPos, vec2(0.0), bias, gradient) * 1.35;
     float weightSum = 1.35;
 
     for (int i = 0; i < 8; i++) {
         if (i < sampleCount) {
             vec2 offset = rotateShadowOffset(getPoissonShadowOffset(i), angle) * radius;
             float weight = mix(1.08, 0.78, float(i) / 7.0);
-            visibility += sampleShadowMap(shadowPos, offset, bias) * weight;
+            visibility += sampleShadowMap(shadowPos, offset, bias, gradient) * weight;
             weightSum += weight;
         }
     }
@@ -135,7 +146,7 @@ float samplePoissonShadow(vec3 shadowPos, float bias, float radius, int sampleCo
 }
 
 
-float findAverageBlockerDepth(vec3 shadowPos, float bias, float searchRadius) {
+float findAverageBlockerDepth(vec3 shadowPos, float bias, vec2 gradient, float searchRadius) {
     float angle = 0.0; // Fixed blocker kernel avoids PCSS crawling during movement.
     float blockerSum = 0.0;
     float blockerCount = 0.0;
@@ -145,7 +156,7 @@ float findAverageBlockerDepth(vec3 shadowPos, float bias, float searchRadius) {
         vec2 sampleUv = shadowPos.xy + offset * SHADOW_TEXEL_SIZE;
         if (sampleUv.x > 0.001 && sampleUv.x < 0.999 && sampleUv.y > 0.001 && sampleUv.y < 0.999) {
             float blockerDepth = texture2D(shadowtex0, sampleUv).r;
-            if (blockerDepth < shadowPos.z - bias) {
+            if (blockerDepth < getReceiverDepth(shadowPos, sampleUv, bias, gradient)) {
                 blockerSum += blockerDepth;
                 blockerCount += 1.0;
             }
@@ -166,18 +177,18 @@ float getShadowStableFilterRadius(float dynamicRadius) {
     return mix(SHADOW_STABLE_PCF_RADIUS, dynamicRadius, 0.82);
 }
 
-float samplePCSSShadow(vec3 shadowPos, float bias) {
+float samplePCSSShadow(vec3 shadowPos, float bias, vec2 gradient) {
     float searchRadius = SHADOW_STABLE_PCSS_SEARCH_RADIUS;
-    float blockerDepth = findAverageBlockerDepth(shadowPos, bias, searchRadius);
+    float blockerDepth = findAverageBlockerDepth(shadowPos, bias, gradient, searchRadius);
 
     if (blockerDepth < 0.0) {
-        return samplePoissonShadow(shadowPos, bias, SHADOW_STABLE_PCF_RADIUS, SHADOW_PCF_SAMPLES);
+        return samplePoissonShadow(shadowPos, bias, gradient, SHADOW_STABLE_PCF_RADIUS, SHADOW_PCF_SAMPLES);
     }
 
     float penumbraRadius = getPCSSPenumbraRadius(shadowPos.z, blockerDepth);
     float filterRadius = getShadowStableFilterRadius(penumbraRadius);
 
-    return samplePoissonShadow(shadowPos, bias, filterRadius, PCSS_FILTER_SAMPLES);
+    return samplePoissonShadow(shadowPos, bias, gradient, filterRadius, PCSS_FILTER_SAMPLES);
 }
 
 float getShadowEdgeFade(vec3 shadowPos) {
@@ -191,9 +202,9 @@ float getShadowDistanceFade(vec3 playerPos) {
     return 1.0 - smoothstep(range * SHADOW_FADE_START, range * SHADOW_FADE_END, length(playerPos));
 }
 
-// Projects a player-space position into the distorted shadow map; returns the texel scale in w.
-vec4 getShadowSamplePosition(vec3 playerPos) {
-    vec4 shadowClip = shadowProjection * shadowModelView * vec4(playerPos, 1.0);
+// Projects a light-view position into the distorted shadow map; returns the texel scale in w.
+vec4 projectShadowView(vec3 lightViewPos) {
+    vec4 shadowClip = shadowProjection * vec4(lightViewPos, 1.0);
     vec3 shadowPos = shadowClip.xyz / shadowClip.w;
     shadowPos.xy *= getShadowRangeScale(far);
     float texelScale = getShadowDistortionTexelScale(shadowPos.xy);
@@ -201,30 +212,54 @@ vec4 getShadowSamplePosition(vec3 playerPos) {
     return vec4(shadowPos * 0.5 + 0.5, texelScale);
 }
 
-// Shadow map position in xyz and its depth bias in w.
-// Sunlit block faces are sampled slightly in front of the surface: unlike a depth bias, the distance needed to
-// clear the face's own texels does not grow at grazing angles, so walls get neither stripes nor large gaps.
-vec4 getShadowReceiver(vec3 playerPos, vec3 worldNormal, float normalMask, float filterRadius, float fallbackBiasScale) {
+vec4 getShadowSamplePosition(vec3 playerPos) {
+    return projectShadowView((shadowModelView * vec4(playerPos, 1.0)).xyz);
+}
+
+// Shadow map position in xyz and its depth bias in w; gradient is the depth slope per UV of the receiver.
+// Sunlit block faces compare every texel with the face's own depth there. Unlike a large bias, that neither leaves
+// stripes at grazing angles nor cuts the shadows of low objects short.
+vec4 getShadowReceiver(vec3 playerPos, vec3 worldNormal, float normalMask, float filterRadius, float fallbackBiasScale, out vec2 gradient) {
+    gradient = vec2(0.0);
     vec4 shadowSample = getShadowSamplePosition(playerPos);
     vec3 axis = abs(worldNormal);
     float noL = dot(worldNormal, getShadowLightDirection());
+    float texelWorldSize = getShadowTexelWorldSize(shadowSample.w);
+    // Walls about parallel to the light: look just outside the wall, clear of every filter tap that could hit it.
+    if (normalMask > 0.5 && noL < SHADOW_PARALLEL_MIN_NOL && noL > -SHADOW_GRAZING_BACK && max(axis.x, axis.z) > SHADOW_SOLID_FACE_MIN) {
+        shadowSample = getShadowSamplePosition(playerPos + worldNormal * texelWorldSize * (filterRadius + 1.5));
+        return vec4(shadowSample.xyz, texelWorldSize * abs(shadowProjection[2].z) * 0.5);
+    }
     if (normalMask < 0.5 || noL <= 0.0 || max(axis.x, max(axis.y, axis.z)) < SHADOW_SOLID_FACE_MIN) {
         return vec4(shadowSample.xyz, getShadowBias(worldNormal, normalMask, shadowSample.w, filterRadius) * fallbackBiasScale);
     }
-    float offsetTexels = (filterRadius + SHADOW_NORMAL_OFFSET_TEXELS) * sqrt(max(1.0 - noL * noL, 0.0));
-    shadowSample = getShadowSamplePosition(playerPos + worldNormal * getShadowTexelWorldSize(shadowSample.w) * offsetTexels);
-    float depthPerTexel = getShadowTexelWorldSize(shadowSample.w) * abs(shadowProjection[2].z) * 0.5;
+    float offsetTexels = SHADOW_NORMAL_OFFSET_TEXELS * sqrt(max(1.0 - noL * noL, 0.0));
+    vec3 lightViewPos = (shadowModelView * vec4(playerPos + worldNormal * texelWorldSize * offsetTexels, 1.0)).xyz;
+    vec3 lightViewNormal = (shadowModelView * vec4(worldNormal, 0.0)).xyz;
+    shadowSample = projectShadowView(lightViewPos);
+
+    // One-texel steps along the face, solved for depth change per shadow map UV.
+    vec2 facing = -lightViewNormal.xy / max(lightViewNormal.z, SHADOW_GRADIENT_MIN_NOL);
+    vec3 deltaX = projectShadowView(lightViewPos + vec3(1.0, 0.0, facing.x) * texelWorldSize).xyz - shadowSample.xyz;
+    vec3 deltaY = projectShadowView(lightViewPos + vec3(0.0, 1.0, facing.y) * texelWorldSize).xyz - shadowSample.xyz;
+    float determinant = deltaX.x * deltaY.y - deltaX.y * deltaY.x;
+    if (abs(determinant) > 1e-14) {
+        gradient = vec2(deltaX.z * deltaY.y - deltaY.z * deltaX.y, deltaY.z * deltaX.x - deltaX.z * deltaY.x) / determinant;
+    }
+    float depthPerTexel = texelWorldSize * abs(shadowProjection[2].z) * 0.5;
     return vec4(shadowSample.xyz, depthPerTexel * SHADOW_OFFSET_BIAS_TEXELS);
 }
 
-// 1 for walls nearly parallel to the light, where the map cannot tell lit from shaded and flickers in motion.
-float getGrazingWallShade(vec3 worldNormal, float normalMask) {
+// Sunlight left on walls nearly parallel to the light. It passes through the same value from both sides, so walls
+// dim and darken smoothly while the sun crosses their plane.
+float getGrazingWallLight(vec3 worldNormal, float normalMask) {
     vec3 axis = abs(worldNormal);
-    if (normalMask < 0.5 || max(axis.x, axis.z) < SHADOW_SOLID_FACE_MIN) return 0.0;
+    if (normalMask < 0.5 || max(axis.x, axis.z) < SHADOW_SOLID_FACE_MIN) return 1.0;
     float noL = dot(worldNormal, getShadowLightDirection());
-    return noL >= 0.0
-        ? 1.0 - smoothstep(0.0, SHADOW_GRAZING_FADE, noL)
-        : 1.0 - smoothstep(SHADOW_GRAZING_FADE * 0.5, SHADOW_GRAZING_FADE, -noL);
+    if (noL >= 0.0) return mix(SHADOW_GRAZING_LIGHT, 1.0, smoothstep(0.0, SHADOW_GRAZING_FADE, noL));
+    // Dark at SHADOW_GRAZING_BACK, where the lookup changes; past it the shadow map alone decides again.
+    return max(SHADOW_GRAZING_LIGHT * (1.0 - smoothstep(0.0, SHADOW_GRAZING_BACK, -noL)),
+               smoothstep(SHADOW_GRAZING_BACK, SHADOW_GRAZING_FADE, -noL));
 }
 
 float getShadowVisibility(
@@ -243,11 +278,12 @@ float getShadowVisibility(
     if (distanceFade <= 0.0) return 1.0;
 
 #if SHADOW_MODE == 1
-    float filterRadius = PCSS_MAX_RADIUS;
+    float filterRadius = SHADOW_STABLE_PCF_RADIUS;
 #else
     float filterRadius = getSoftShadowRadius(getShadowSamplePosition(worldPos).w);
 #endif
-    vec4 receiver = getShadowReceiver(worldPos, worldNormal, normalMask, filterRadius, 1.0);
+    vec2 gradient;
+    vec4 receiver = getShadowReceiver(worldPos, worldNormal, normalMask, filterRadius, 1.0, gradient);
     vec3 shadowPos = receiver.xyz;
     float bias = receiver.w;
 
@@ -259,12 +295,12 @@ float getShadowVisibility(
 
     float visibility = 1.0;
 #if SHADOW_MODE == 1
-    visibility = samplePCSSShadow(shadowPos, bias);
+    visibility = samplePCSSShadow(shadowPos, bias, gradient);
 #else
-    visibility = samplePoissonShadow(shadowPos, bias, filterRadius, SHADOW_PCF_SAMPLES);
+    visibility = samplePoissonShadow(shadowPos, bias, gradient, filterRadius, SHADOW_PCF_SAMPLES);
 #endif
 
-    visibility *= 1.0 - getGrazingWallShade(worldNormal, normalMask);
+    visibility *= getGrazingWallLight(worldNormal, normalMask);
 
     float edgeFade = getShadowEdgeFade(shadowPos);
     float weatherFade = 1.0 - clamp(rainStrength, 0.0, 1.0) * 0.55;
@@ -283,7 +319,8 @@ float getRainExposure(
 ) {
     if (sceneMask < 0.5) return 1.0;
 
-    vec4 receiver = getShadowReceiver(worldPos, worldNormal, normalMask, SHADOW_POISSON_NEAR_RADIUS, 1.35);
+    vec2 gradient;
+    vec4 receiver = getShadowReceiver(worldPos, worldNormal, normalMask, SHADOW_POISSON_NEAR_RADIUS, 1.35, gradient);
     vec3 shadowPos = receiver.xyz;
 
     if (shadowPos.x <= 0.0 || shadowPos.x >= 1.0 ||
@@ -292,7 +329,7 @@ float getRainExposure(
         return 1.0;
     }
 
-    float visibility = samplePoissonShadow(shadowPos, receiver.w, SHADOW_POISSON_NEAR_RADIUS, 5);
+    float visibility = samplePoissonShadow(shadowPos, receiver.w, gradient, SHADOW_POISSON_NEAR_RADIUS, 5);
 
     float distanceFade = (1.0 - smoothstep(farPlane * 0.62, farPlane, viewDistance)) * getShadowDistanceFade(worldPos);
     float edgeFade = getShadowEdgeFade(shadowPos);

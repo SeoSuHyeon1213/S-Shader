@@ -3,6 +3,7 @@ const int shadowMapResolution = 2048; // Shadow map resolution [1024 2048 3072 4
 const float shadowDistance = 256.0; // Shadow projection radius in blocks (the maximum when auto distance is on) [32.0 48.0 64.0 96.0 128.0 160.0 192.0 256.0 320.0 384.0 512.0]
 const float shadowDistanceRenderMul = 1.0; // Render shadow casters only within shadowDistance
 const float shadowIntervalSize = 8.0;
+const float sunPathRotation = -30.0; // Tilt of the sun and moon path in degrees; 0 passes straight overhead [-60.0 -50.0 -45.0 -40.0 -35.0 -30.0 -25.0 -20.0 -15.0 -10.0 0.0 10.0 20.0 30.0 40.0 50.0 60.0]
 const bool shadowtex0Nearest = true;
 const bool shadowHardwareFiltering = false;
 
