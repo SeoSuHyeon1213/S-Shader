@@ -19,7 +19,7 @@ uniform float viewHeight;
 // colortex2 = floor/wall/lava/water masks, colortex3 = encoded world normal + valid mask,
 // colortex4 = horizontal lava halo between composite and composite1,
 // colortex6 = opaque scene copied by deferred for water refraction,
-// colortex7 = rain and snow, premultiplied, added in final after fog.
+// colortex7 = rain and snow, premultiplied, added in composite2 after fog.
 /*
 const int colortex0Format = RGBA8;
 const int colortex1Format = RGBA16F;

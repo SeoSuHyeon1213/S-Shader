@@ -50,7 +50,7 @@ void main() {
     if (dot(waveOffset, waveOffset) > 0.0) {
         gl_Position = gl_ProjectionMatrix * (shadowModelView * vec4(playerPos + waveOffset, 1.0));
     }
-    // The shadow projection is orthographic (w = 1), so zooming and distorting xy here matches final sampling.
+    // The shadow projection is orthographic (w = 1), so zooming and distorting xy here matches composite2 sampling.
     gl_Position.xy = distortShadowClip(gl_Position.xy * getShadowRangeScale(far));
     texCoord = (gl_TextureMatrix[0] * gl_MultiTexCoord0).xy;
     vertexColor = gl_Color;

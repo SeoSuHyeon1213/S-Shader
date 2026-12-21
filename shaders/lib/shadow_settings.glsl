@@ -1,4 +1,4 @@
-// Loader directives and shadow-space distortion shared by shadow rendering and final sampling.
+// Loader directives and shadow-space distortion shared by shadow rendering and composite2 sampling.
 const int shadowMapResolution = 2048; // Shadow map resolution [1024 2048 3072 4096 6144 8192]
 const float shadowDistance = 256.0; // Shadow projection radius in blocks (the maximum when auto distance is on) [32.0 48.0 64.0 96.0 128.0 160.0 192.0 256.0 320.0 384.0 512.0]
 const float shadowDistanceRenderMul = 1.0; // Render shadow casters only within shadowDistance
