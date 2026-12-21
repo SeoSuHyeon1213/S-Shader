@@ -2,6 +2,7 @@
 
 uniform sampler2D texture;
 uniform sampler2D lightmap;
+uniform vec4 entityColor; // vanilla overlay: red when hurt, white when a creeper or TNT is about to explode
 
 varying vec2 texCoord;
 varying vec2 lmCoord;
@@ -16,11 +17,14 @@ varying vec3 viewPositionOut;
 void main() {
     vec4 albedo = texture2D(texture, texCoord) * glColor;
     if (albedo.a < 0.10) discard;
+    albedo.rgb = mix(albedo.rgb, entityColor.rgb, entityColor.a);
 
     vec2 effectiveLmCoord = getLocalLightmapCoord(lmCoord, viewPositionOut);
     vec3 localLight = albedo.rgb * getLocalBlockLight(effectiveLmCoord);
     albedo.rgb *= texture2D(lightmap, effectiveLmCoord).rgb;
     localLight = min(localLight, albedo.rgb);
+    // Counting the overlay share as local light keeps the flash readable in shadows and desaturated storms.
+    localLight = mix(localLight, albedo.rgb, entityColor.a);
 
     // Held items and hands must stay opaque in the scene color buffer.
     gl_FragData[0] = vec4(albedo.rgb, 1.0);
