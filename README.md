@@ -58,6 +58,8 @@ S-Shader는 Iris/NeOculus 환경을 목표로 제작 중인 Minecraft 셰이더�
 - `ENABLE_WATER_SURFACE`: 물 Fresnel/flow surface shading on/off
 - `SHADOW_AUTO_DISTANCE`: `1`(기본값) = 그림자 범위를 `렌더 거리 × SHADOW_AUTO_DISTANCE_RATIO`(최소 16블록, 최대 `shadowDistance`)로 자동 조절, `0` = 항상 `shadowDistance` 사용. 범위가 줄면 같은 그림자 맵 해상도가 좁은 영역에 쓰여 그림자가 더 선명해지고, 그림자 감쇠와 대기 연무 거리도 같은 범위를 따릅니다.
 - `SHADOW_AUTO_DISTANCE_RATIO`: 자동 모드에서 렌더 거리 대비 그림자 범위, `0.25`~`1.0`, 기본값 `0.75`. 예: 렌더 거리 12청크(192블록) → 144블록, 16청크 → 192블록, 32청크 → 256블록(최대치).
+- `SHADOW_SOFTNESS`: 그림자 가장자리 번짐 폭, `0.0`(이전과 같음)~`1.5`, 기본값 `1.0`(반경 약 0.1블록). 샘플 수는 늘지 않습니다. 텍셀이 커지는 먼 곳에서는 이전 폭을 유지하며, `SHADOW_MODE = 1`(PCSS)에는 적용하지 않습니다.
+- `FXAA_STRENGTH`: 계단 현상을 줄이는 안티앨리어싱 세기, `0.0`(끔)~`1.0`, 기본값 `0.75`. 높을수록 윤곽이 매끈하지만 텍스처가 조금 흐려질 수 있습니다.
 - `SHADOW_STRENGTH`: 그림자 진하기 배율, `0.0`~`5.0`, 기본값 `1.0`. `0.0`은 그림자 어둡게 하기를 끄고, `1.0`보다 크면 더 어둡게 합니다. 그림자의 범위·선명도를 늘리는 옵션과는 별개이며 높은 값에서는 암부 디테일이 사라질 수 있습니다.
 - `PLANT_SHADOW_OPACITY`: 풀·꽃·두 칸 식물이 드리우는 그림자 농도, `0.0`~`1.0`, 기본값 `1.0`. 1보다 작으면 dither로 그림자를 성기게 해 빽빽한 풀밭의 그림자를 옅게 합니다.
 - `WAVING_PLANTS`: 나뭇잎·풀·꽃·작물 바람 흔들림 on/off, 기본값 `1`
@@ -85,6 +87,7 @@ S-Shader는 Iris/NeOculus 환경을 목표로 제작 중인 Minecraft 셰이더�
 - `WATER_CLARITY`: 물 맑기, `0.25`~`6.0`, 기본값 `1.0`. 클수록 빛이 더 깊이 들어가 바닥이 멀리까지 보입니다.
 - `WATER_REFRACTION_STRENGTH`: 물결에 의한 바닥 일그러짐 세기, `0.0`~`4.0`, 기본값 `1.0`
 - `UNDERWATER_FOG_DENSITY`: 물속 시점의 안개 농도, `0.0`~`6.0`(`0.0`이면 끔), 기본값 `1.0`. `WATER_CLARITY`도 물속 가시거리에 함께 적용됩니다.
+- `WATER_TEXTURE_STRENGTH`: 바닐라 물 텍스처 무늬의 세기, `0.0`(무늬 없음)~`1.0`(텍스처 그대로), 기본값 `0.0`. 폭포는 최소 50%, 물속에서 본 수면은 최소 25%를 유지합니다. 무늬를 뺀 색은 바닐라 텍스처의 평균 밝기에 맞추므로, 물 텍스처를 바꾸는 리소스팩에서는 물색이 달라질 수 있습니다.
 - `WATER_WAVE_STRENGTH`: 물결 노멀 세기, `0.0`~`4.0`, 기본값 `1.0`. 비가 오면 최대 1.5배까지 강해집니다.
 - `WATER_REFLECTION_INTENSITY`: 물 반사 강도의 기준값, 기본값 `0.6`. 수심에 따라 배율이 적용되며, 최종 반사율은 Schlick Fresnel(수직으로 내려다보면 2%, 비스듬할수록 증가)과 수면 방향의 감쇠를 거칩니다. 기본값에서 깊은 물을 아주 비스듬히 보면 거의 완전히 반사합니다. [Shallow / Deep Water](#shallow--deep-water) 참고
 - `BLOOM_INTENSITY`: 빛 번짐 강도, `0.0`~`5.0`, 기본값 `1.0`. 횃불·랜턴·발광석·바다 랜턴·용암 등 등록된 광원은 `BLOOM_THRESHOLD`와 관계없이 비슷한 밝기로 번집니다. 등록되지 않은 밝은 표면(눈 등)은 임계값을 넘을 때만 40% 세기로 번집니다. 광원 목록은 `block.properties`의 11002·11010~11012입니다.
@@ -107,7 +110,7 @@ S-Shader는 Iris/NeOculus 환경을 목표로 제작 중인 Minecraft 셰이더�
 - `colortex3.a`: valid normal mask
 - `colortex4.rgb`: composite에서 composite1로 넘기는 용암 halo 가로 blur 중간값
 - `colortex6.rgb`: `deferred` 패스가 물을 그리기 전에 복사한 불투명 장면. 물 굴절에 사용합니다.
-- `colortex7.rgb/a`: `gbuffers_weather`가 그린 비·눈의 색과 덮임 정도. final이 안개를 적용한 뒤 합성합니다.
+- `colortex7.rgb/a`: `gbuffers_weather`가 그린 비·눈의 색과 덮임 정도. composite2가 안개를 적용한 뒤 합성합니다.
 - `colortex5.rgb/a`: 태양 그림자에서 분리할 설치·손 블록광 / 설치 광원의 발광 세기(램프·불 0~1, 작은 불꽃 0~2). 손은 alpha -1−발광 마스크로 구분합니다(-1은 비발광, -2는 완전 발광).
 
 bloom은 `composite`에서 가로, `composite1`에서 세로로 나눠 blur합니다. 5×5 bloom·3×3 용암 halo를 유지하며, 횃불 마스크를 포함한 bloom 관련 텍스처 읽기는 픽셀당 29회입니다.
@@ -122,14 +125,14 @@ bloom은 `composite`에서 가로, `composite1`에서 세로로 나눠 blur합�
 
 손 광원은 화면 위 주황색 가산 대신 `lib/local_light.glsl`에서 설치광과 동일한 lightmap을 읽어 텍스처를 밝힙니다. 광원 레벨에서 월드 축 방향의 거리 합을 빼 감쇠하며, 설치광과 손 광원 중 높은 레벨을 사용해 중첩 과노출을 막습니다. 양손도 더 밝은 광원 하나의 레벨을 사용합니다. 이전 손 패스의 0.80배 감광과 별도 주황색 가산·깜박임은 제거했습니다. 손·엔티티·반투명 표면도 같은 조명을 사용하며 지정한 발광부 외에는 손 모델의 bloom 제외를 유지합니다. 손 bloom은 RGB 조명 계산을 바꾸거나 추가 버퍼·blur 탭을 늘리지 않습니다.
 
-두 조명에 같은 중간색 보정을 적용하고 보정 전 명도를 유지합니다. 동일 재질·동일 광원 레벨에서 같은 응답을 목표로 하며, 위치가 다른 광원으로 비춘 두 스크린샷의 모든 픽셀을 같게 만들지는 않습니다. 손 광원은 카메라 위치의 근사 광원이며 설치광처럼 블록 경로·벽 차폐를 추적하지 않습니다. lightmap이 광원 종류를 구분하지 않아 다른 발광 블록도 같은 색 보정을 받습니다. 발광부 텍스처는 색 보정에서 제외합니다. 최종 톤 매핑·안개 때문에 표시 명도는 다소 달라질 수 있습니다. 추가 버퍼와 각 수광 패스의 lightmap 샘플 2회, bloom 마스크 샘플 5회, final 샘플 1회의 FPS 영향은 게임에서 확인해야 합니다.
+두 조명에 같은 중간색 보정을 적용하고 보정 전 명도를 유지합니다. 동일 재질·동일 광원 레벨에서 같은 응답을 목표로 하며, 위치가 다른 광원으로 비춘 두 스크린샷의 모든 픽셀을 같게 만들지는 않습니다. 손 광원은 카메라 위치의 근사 광원이며 설치광처럼 블록 경로·벽 차폐를 추적하지 않습니다. lightmap이 광원 종류를 구분하지 않아 다른 발광 블록도 같은 색 보정을 받습니다. 발광부 텍스처는 색 보정에서 제외합니다. 최종 톤 매핑·안개 때문에 표시 명도는 다소 달라질 수 있습니다. 추가 버퍼와 각 수광 패스의 lightmap 샘플 2회, bloom 마스크 샘플 5회, composite2 샘플 1회의 FPS 영향은 게임에서 확인해야 합니다.
 
 ## Sky / Fog Layout
 
 - `gbuffers_skybasic`: 기본 하늘 색을 `lib/sky.glsl`의 공통 sky color로 출력
 - `gbuffers_clouds`: 바닐라 구름 texture alpha를 유지하면서 RGB를 sky color 체계로 보정
 - `gbuffers_skytextured`: 해, 달, 별 texture를 sky color 기반으로 tint
-- `final.fsh`: 지형 fog를 `fogColor` uniform 대신 `getSkyFogColor()` 기반으로 적용
+- `composite2.fsh`: 지형 fog를 `fogColor` uniform 대신 `getSkyFogColor()` 기반으로 적용
 - 렌더 거리 끝의 fog와 별도로, 실제 그림자 범위에 맞춘 블록 거리 대기 연무(`AERIAL_FOG_STRENGTH`)를 같은 fog 색으로 합성. 물속 시점에는 적용하지 않음
 - `depth >= 1.0` 하늘 영역에는 별도 fog 덧칠을 최소화해 하늘 층 분리를 줄임
 
@@ -144,14 +147,15 @@ bloom은 `composite`에서 가로, `composite1`에서 세로로 나눠 blur합�
 - `SHADOW_MODE = 1`: 8-sample blocker search 후 같은 9개 위치로 필터링하는 PCSS. blocker를 찾지 못하면 PCF로 대체
 - `shadowMapResolution = 2048` 기본값, 1024~8192 선택 가능(6144/8192는 고비용 실험용)
 - `shadowDistance = 256.0` 기본값, 게임 내 셰이더 옵션에서 32~512블록으로 조절 가능
-- 자동 거리: 로더의 그림자 투영은 항상 `shadowDistance`를 덮으므로, `shadow.vsh`와 final 샘플링이 같은 배율(`shadowDistance / 실제 범위`)로 clip 좌표를 확대해 실제 범위에 맞춥니다. bias도 같은 배율을 반영합니다. 그림자 caster는 로더가 여전히 `shadowDistance` 반경까지 렌더링하므로, 렌더 거리가 길 때 성능이 부족하면 `shadowDistance` 자체를 낮춥니다.
+- 자동 거리: 로더의 그림자 투영은 항상 `shadowDistance`를 덮으므로, `shadow.vsh`와 composite2 샘플링이 같은 배율(`shadowDistance / 실제 범위`)로 clip 좌표를 확대해 실제 범위에 맞춥니다. bias도 같은 배율을 반영합니다. 그림자 caster는 로더가 여전히 `shadowDistance` 반경까지 렌더링하므로, 렌더 거리가 길 때 성능이 부족하면 `shadowDistance` 자체를 낮춥니다.
 - `shadowDistanceRenderMul = 1.0`으로 그림자 caster를 `shadowDistance` 안에서만 렌더링
 - `shadowIntervalSize = 8.0`
-- 위 설정과 그림자 왜곡 함수는 `lib/shadow_settings.glsl`에 선언하고 shadow/final 패스에서 공유
+- 위 설정과 그림자 왜곡 함수는 `lib/shadow_settings.glsl`에 선언하고 shadow/composite2 패스에서 공유
 - 플레이어 중심 그림자 왜곡(`SHADOW_DISTORTION = 0.85`): 그림자 맵 해상도를 가까운 곳에 몰아 줍니다. 2048·160블록 기준 한 텍셀은 플레이어 근처 약 0.02블록, 80블록 거리 약 0.34블록, 범위 끝 약 1블록입니다. bias는 위치별 텍셀 크기에 맞춰 조정합니다.
 - 실제 그림자 범위의 72~94% 구간에서 플레이어 기준 원형으로 그림자를 줄여, 그림자 범위가 사각형으로 끊기지 않게 함. 비 노출 판정도 같은 감쇠를 사용
 - nearest 깊이 샘플을 비교한 뒤 결과를 bilinear 보간해 깊이 경계의 가짜 표면과 텍셀 단위 튐 완화
-- 화면 미분 대신 world normal과 실제 광원 방향·투영 크기로 제한된 slope bias 계산
+- 햇빛을 받는 블록 면은 그림자를 읽는 위치를 노멀 방향으로 띄워(normal offset), 빛이 비스듬히 스치는 벽의 줄무늬와 이동 중 일렁임을 줄임. 빛과 거의 평행한 벽은 고른 그늘로 서서히 전환
+- 식물·물·엔티티처럼 축에 맞지 않는 면은 화면 미분 대신 world normal과 실제 광원 방향·투영 크기로 제한된 slope bias 계산
 - 낮은 wet response 재질도 그림자를 받도록 receiver 존재 여부와 wet response 강도 분리
 - shadow tint와 rain/weather fade
 - 시각 구간 대신 실제 광원(해/달) 고도로 그림자 강도를 줄여, 광원이 지평선에 가까울 때와 해·달 전환 시점에 그림자가 0이 되도록 함. 달 그림자는 0.42배
@@ -222,7 +226,7 @@ bloom은 `composite`에서 가로, `composite1`에서 세로로 나눠 blur합�
 
 수심은 같은 화면 픽셀의 물 표면과 불투명 바닥을 복원한 뒤 수직 높이 차이로 추정합니다. 카메라와 물의 거리를 수심으로 사용하지 않습니다. 강/바다 바이옴을 판별하는 기능은 아니며, 깊은 강도 깊은 물로 표현합니다. 바닥이 렌더 거리 밖이거나 미노출이면 깊은 물로 처리합니다. 시선이 해안 절벽이나 물 밖의 지형을 가리키는 경우 정확한 수직 수심과 다를 수 있습니다.
 
-폭포와 물속 시점은 수평 수면용 수심 보간을 생략하고 alpha 0.45를 사용합니다. 물속에서 수면 아랫면을 볼 때는 하늘색 안정 반사·SSR·물 패스의 하늘 하이라이트를 적용하지 않습니다. 굴절 창(Snell's window)과 전반사 표현은 아직 구현하지 않았습니다. 물의 추가 깊이 읽기는 수심 계산이 필요한 픽셀에서 gbuffers_water와 final에 각각 1회입니다. 반투명 패스의 `colortex2`·`colortex3` alpha는 소유 표시로 씁니다. 물은 1을 써서 바닥 데이터를 교체하고, 색유리·얼음 같은 다른 반투명 블록은 0을 써서 뒤 지형의 마스크와 normal을 그대로 둡니다. 그래서 물 alpha가 작아도 데이터가 섞이지 않습니다. 색유리·얼음 뒤 지형의 그림자는 유리 면이 아니라 `depthtex1`의 불투명 지형 위치에서 계산합니다. 손·엔티티 패스(`gbuffers_hand`, `gbuffers_hand_water`, `gbuffers_entities`)는 이 blending을 끄고 빈 마스크로 덮어써서, 뒤 지형의 그림자·용암 발광이 1인칭 팔이나 엔티티에 비치지 않게 합니다. 게임 컴파일·시각 비교·FPS 검증은 아직 필요합니다.
+폭포와 물속 시점은 수평 수면용 수심 보간을 생략하고 alpha 0.45를 사용합니다. 물속에서 수면 아랫면을 볼 때는 하늘색 안정 반사·SSR·물 패스의 하늘 하이라이트를 적용하지 않습니다. 굴절 창(Snell's window)과 전반사 표현은 아직 구현하지 않았습니다. 물의 추가 깊이 읽기는 수심 계산이 필요한 픽셀에서 gbuffers_water와 composite2에 각각 1회입니다. 반투명 패스의 `colortex2`·`colortex3` alpha는 소유 표시로 씁니다. 물은 1을 써서 바닥 데이터를 교체하고, 색유리·얼음 같은 다른 반투명 블록은 0을 써서 뒤 지형의 마스크와 normal을 그대로 둡니다. 그래서 물 alpha가 작아도 데이터가 섞이지 않습니다. 색유리·얼음 뒤 지형의 그림자는 유리 면이 아니라 `depthtex1`의 불투명 지형 위치에서 계산합니다. 손·엔티티 패스(`gbuffers_hand`, `gbuffers_hand_water`, `gbuffers_entities`)는 이 blending을 끄고 빈 마스크로 덮어써서, 뒤 지형의 그림자·용암 발광이 1인칭 팔이나 엔티티에 비치지 않게 합니다. 게임 컴파일·시각 비교·FPS 검증은 아직 필요합니다.
 
 ## Lava Emission
 

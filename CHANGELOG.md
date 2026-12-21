@@ -4,6 +4,27 @@ All notable changes to this shader pack will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 2026-12-21 - FXAA, Softer Shadow Edges and Smooth Water
+
+### Added
+
+- `FXAA_STRENGTH` (0-1, default 0.75): edge anti-aliasing of the finished image (`lib/fxaa.glsl`).
+- `SHADOW_SOFTNESS` (0-1.5, default 1.0): shadow edges use a world-space radius of about 0.1 blocks (up to 4 texels) instead of a fixed 0.95 texels, with matching slope bias and no extra samples. It does not affect `SHADOW_MODE = 1`.
+- `WATER_TEXTURE_STRENGTH` (0-1, default 0): replaces the vanilla water texture pattern with its average brightness. Waterfalls keep at least 50% of the pattern and the surface seen from underwater 25%.
+
+### Changed
+
+- The former `final` pass is now `composite2` and writes the graded image to `colortex0`; `final` only applies FXAA.
+
+### Fixed
+
+- Striped self-shadowing that crawled across walls lit at a grazing angle. Sunlit block faces now sample the shadow map from a normal-offset position instead of relying on a capped slope bias, and walls almost parallel to the light fade into even shade. Rain exposure uses the same lookup.
+
+### Test Notes
+
+- All programs compile and link on an RTX 3060 Ti (NVIDIA 621.47).
+- FXAA and soft shadows load in game (Minecraft 1.21.1, NeOculus 1.8.7) with no frame drops at a 60 FPS cap. The water texture and wall stripe changes are not yet checked in game.
+
 ## 2026-12-21 - Thunderstorm Light, Sun Glow and Water SSR Self-Hits
 
 ### Added
