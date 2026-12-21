@@ -7,6 +7,7 @@ const float SSR_STEP_GROWTH = 1.18;
 const float SSR_THICKNESS = 0.28;   // minimum hit thickness; long steps accept proportionally thicker hits
 const float SSR_MAX_DISTANCE = 96.0;
 const float SSR_ROUGH_BLUR_RADIUS = 0.0045;
+const float SSR_MIN_HIT_HEIGHT = 0.05; // blocks above the water; anything lower is the water surface itself
 
 float getScreenEdgeFade(vec2 uv) {
     vec2 edge = min(uv, 1.0 - uv);
@@ -25,9 +26,10 @@ vec3 reconstructSSRViewPosition(vec2 uv, float depth, mat4 projectionInverse) {
     return viewPos.xyz / viewPos.w;
 }
 
+// Positive: the ray is in front of the scene. Negative: it has passed behind it.
 float getSSRDepthDelta(vec3 rayPos, vec2 hitUv, sampler2D depthTexture, mat4 projectionInverse) {
     float sceneDepth = texture2D(depthTexture, hitUv).r;
-    if (sceneDepth >= 1.0) return -9999.0;
+    if (sceneDepth >= 1.0) return 9999.0; // sky is always behind the ray
 
     vec3 sceneViewPos = reconstructSSRViewPosition(hitUv, sceneDepth, projectionInverse);
     return rayPos.z - sceneViewPos.z;
@@ -59,7 +61,7 @@ vec3 refineSSRHit(
         }
 
         float depthDelta = getSSRDepthDelta(midPos, midUv, depthTexture, projectionInverse);
-        if (depthDelta > 0.0 || depthDelta < -SSR_THICKNESS * 2.5) {
+        if (depthDelta < 0.0) {
             endPos = midPos;
         } else {
             startPos = midPos;
@@ -117,6 +119,9 @@ vec3 applyWaterSSR(
     // Face the camera so views from below the surface still reflect away from the eye.
     normal = faceforward(normal, incidentDir, normal);
     vec3 rayDir = reflect(incidentDir, normal);
+    // Tilted ripples can send a grazing ray below the water; mirror it back above the surface.
+    vec3 upDir = normalize((modelView * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+    rayDir -= upDir * (2.0 * min(dot(rayDir, upDir), 0.0));
     float horizontalWater = 1.0 - verticalWater;
     float rippleTilt = length(worldWaveNormal.xz);
     float roughness = clamp(0.42 + rainStrength * 0.34 + rippleTilt * 1.35 + waterfallMask * 0.36, 0.30, 1.0);
@@ -149,7 +154,10 @@ vec3 applyWaterSSR(
         vec3 sceneViewPos = reconstructSSRViewPosition(hitUv, sceneDepth, projectionInverse);
         float depthDelta = rayPos.z - sceneViewPos.z;
 
-        if (depthDelta > -hitThickness && depthDelta < hitThickness) {
+        // Without the height test the ray hits the water it starts on, which hides the sky reflection
+        // everywhere except in the screen-edge fade and leaves bright bands at both sides.
+        float hitHeight = dot(sceneViewPos - viewPos, upDir);
+        if (depthDelta < 0.0 && depthDelta > -hitThickness && hitHeight > SSR_MIN_HIT_HEIGHT) {
             vec3 refinedRayPos = refineSSRHit(previousRayPos, rayPos, projection, depthTexture, projectionInverse);
             vec2 refinedUv = projectViewToScreen(refinedRayPos, projection);
             refinedUv = clamp(refinedUv, vec2(0.001), vec2(0.999));
