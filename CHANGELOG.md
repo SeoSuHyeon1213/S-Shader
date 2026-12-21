@@ -4,6 +4,23 @@ All notable changes to this shader pack will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 2026-12-21 - Sun Path Tilt and True Shadow Length
+
+### Added
+
+- `sunPathRotation` option (default -30 degrees, previously 0): shadows keep about 0.6 times the object height at noon and turn during the day.
+
+### Fixed
+
+- Shadows of low objects were up to about 20% short near the player because the wall stripe fix lifted the lookup by about 0.15 blocks. Flat block faces now use a per-texel receiver depth, lifting it by about 0.03 blocks.
+- Wet specular highlights used an approximate sun direction with east and west swapped; they now use the real light direction.
+- East and west walls no longer turn almost black at noon: walls parallel to the light keep half of the sunlight and fade smoothly to full shade on the far side.
+
+### Test Notes
+
+- All programs compile and link on an RTX 3060 Ti (NVIDIA 621.47).
+- Shadow length and direction follow the sun in game screenshots at times 0, 1000, 3000, 6000 and 11000. The noon wall change is not yet checked in game.
+
 ## 2026-12-21 - FXAA, Softer Shadow Edges and Smooth Water
 
 ### Added
