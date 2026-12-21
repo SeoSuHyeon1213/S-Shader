@@ -7,6 +7,7 @@ uniform sampler2D colortex1; // blurred bloom buffer (from composite)
 uniform sampler2D colortex2; // terrain wet/wall/lava/water masks
 uniform sampler2D colortex3; // encoded world normals
 uniform sampler2D colortex5; // preserved local block light / flame / hand marker
+uniform sampler2D colortex7; // rain and snow, premultiplied alpha
 uniform sampler2D depthtex0; // scene depth
 uniform sampler2D depthtex1; // opaque bottom behind translucent water
 uniform sampler2D shadowtex0; // sun/moon shadow map
@@ -16,6 +17,7 @@ uniform float far;
 uniform float viewWidth;
 uniform float viewHeight;
 uniform float rainStrength;
+uniform float thunderStrength; // Iris/Oculus only; stays 0 where the loader does not provide it
 uniform float frameTimeCounter;
 uniform float sunAngle;
 uniform int worldTime;
@@ -39,6 +41,12 @@ uniform mat4 shadowProjection;
 #include "/lib/wet.glsl"
 #include "/lib/ssr.glsl"
 #include "/lib/sharpen.glsl"
+#include "/lib/storm.glsl"
+#include "/lib/bloom.glsl"
+#include "/lib/emission.glsl"
+
+// Loader directive: builds the mip chain read by getWideBloom.
+const bool colortex1MipmapEnabled = true;
 
 // ---- Color Grading ----
 #define EXPOSURE -0.25 // Exposure (EV stops) [-3.0 -2.5 -2.0 -1.75 -1.5 -1.25 -1.0 -0.75 -0.5 -0.25 0.0 0.25 0.5 0.75 1.0 1.25 1.5 1.75 2.0 2.5 3.0]
@@ -65,7 +73,10 @@ const float AERIAL_FOG_START = 0.4; // Haze start, as a fraction of the effectiv
 const float AERIAL_FOG_RANGE = 2.0; // Haze build-up length, as a multiple of the effective shadow distance
 
 // ---- Bloom ----
-#define BLOOM_INTENSITY 0.16 // Bloom strength [0.0 0.05 0.1 0.15 0.16 0.2 0.25 0.3 0.35 0.4 0.45 0.5 0.6 0.7 0.8 0.9 1.0 1.25 1.5 1.75 2.0 2.5 3.0 4.0 5.0]
+#define BLOOM_INTENSITY 1.0 // Bloom strength [0.0 0.05 0.1 0.15 0.16 0.2 0.24 0.25 0.3 0.35 0.4 0.45 0.5 0.6 0.7 0.8 0.9 1.0 1.25 1.5 1.75 2.0 2.5 3.0 4.0 5.0]
+#define BLOOM_HALO_STRENGTH 1.0 // Extra wide halo around lights over dark surroundings [0.0 0.25 0.5 0.75 1.0 1.25 1.5 2.0 2.5 3.0]
+const float BLOOM_ON_SOURCE = 0.3; // bloom kept on the light source itself, so its texture stays visible
+const float BLOOM_HALO_DAYLIGHT = 0.3; // halo share left in clear daylight, where eyes adapt to the bright scene
 #define LAVA_EMISSION_INTENSITY 1.0 // Lava emission strength [0.0 0.25 0.5 0.75 1.0 1.25 1.5 2.0 2.5 3.0 4.0]
 
 // ---- Contact Shadows ----
@@ -121,9 +132,12 @@ void main() {
     vec4 normalSample = texture2D(colortex3, texCoord);
     vec4 localLightSample = texture2D(colortex5, texCoord);
     vec3 localLight = min(color, max(localLightSample.rgb, vec3(0.0)));
+    // Share of block light in this pixel; thunderstorm darkening leaves it alone.
+    float localLightShare = clamp(getLuminance(localLight) / max(getLuminance(color), 0.001), 0.0, 1.0);
     color -= localLight;
-    // Keep the torch texture's emissive head unchanged; tint only reflected local light.
-    localLight = mix(matchTorchColor(localLight), localLight, clamp(localLightSample.a, 0.0, 1.0));
+    // Keep emissive texels of installed and held lights unchanged; tint only reflected local light.
+    float emissionMask = getEmissionMask(localLightSample.a);
+    localLight = mix(matchTorchColor(localLight), localLight, emissionMask);
     float terrainWetMask = terrainSurfaceMasks.r;
     float terrainWallMask = terrainSurfaceMasks.g;
     float lavaMask = terrainSurfaceMasks.b; // written by gbuffers_terrain via block.properties
@@ -132,7 +146,9 @@ void main() {
     float normalMask = normalSample.a * sceneSample.a;
 
     // Bloom (blurred bright-pass from composite)
-    color += texture2D(colortex1, texCoord).rgb * BLOOM_INTENSITY;
+    float bloomSourceMask = max(emissionMask, clamp(lavaMask, 0.0, 1.0));
+    float bloomOnSource = mix(1.0, BLOOM_ON_SOURCE, bloomSourceMask);
+    color += texture2D(colortex1, texCoord).rgb * BLOOM_INTENSITY * BLOOM_TIGHT_WEIGHT * bloomOnSource;
 
     // Depth (used by both mood lighting and fog)
     float depth = texture2D(depthtex0, texCoord).r;
@@ -170,6 +186,25 @@ void main() {
         float floorVisibility = getShadowVisibility(floorWorldPos, dist, far, terrainSceneMask, worldNormal, normalMask, rainStrength);
         shadowVisibility = mix(shadowVisibility, floorVisibility, 1.0 - waterDepthFactor);
     }
+    // Storm light is applied once, before color grading. Reflections and fog show the sky, so they are divided
+    // by this pixel's multiplier here and end up at the sky's own storm brightness.
+    vec3 stormSunDir = getShadowLightDirection();
+    float stormSunVisibility = sunAngle < 0.5 ? getShadowLightFade() : 0.0;
+    float stormAmount = getStormAmount(thunderStrength, skyDayMask(worldTime));
+    float stormTwilight = skyTwilightMask(worldTime);
+    // Clouds write depth but no material masks; treat far mask-free pixels above the horizon as sky.
+    float farCloudMask = (1.0 - terrainReceiverMask) * smoothstep(48.0, 96.0, length(viewPos)) * step(0.0, worldDir.y);
+    float stormSkyMask = max(1.0 - sceneMask, farCloudMask) * float(isEyeInWater == 0);
+    float stormSunFacing = max(dot(worldNormal, stormSunDir), 0.0) * clamp(normalMask, 0.0, 1.0) * (1.0 - waterMask) * clamp(shadowVisibility, 0.0, 1.0) * stormSunVisibility;
+    float stormKeep = max(localLightShare, clamp(lavaMask, 0.0, 1.0) * sceneMask);
+    float stormSceneLight = mix(getStormSceneLight(stormSunFacing, stormAmount), 1.0, stormKeep);
+    vec3 stormSkyLight = getStormSkyLight(worldDir, stormSunDir, stormSunVisibility, stormAmount);
+    vec3 stormSkyGlow = getStormSunGlow(worldDir, stormSunDir, stormSunVisibility, stormTwilight, rainStrength, thunderStrength);
+    vec3 stormLight = mix(vec3(stormSceneLight), stormSkyLight, stormSkyMask);
+    // Ripples can tilt a mirrored direction below the horizon; the sky it shows is above it.
+    vec3 stormMirrorDir = vec3(waterReflectionDir.x, abs(waterReflectionDir.y), waterReflectionDir.z);
+    waterReflectionColor = (waterReflectionColor * getStormSkyLight(stormMirrorDir, stormSunDir, stormSunVisibility, stormAmount)
+        + getStormSunGlow(stormMirrorDir, stormSunDir, stormSunVisibility, stormTwilight, rainStrength, thunderStrength)) / stormLight;
     float rainExposure = 1.0;
     if (rainStrength > 0.001) {
         rainExposure = getRainExposure(receiverWorldPos, dist, far, terrainSceneMask, worldNormal, normalMask);
@@ -240,6 +275,8 @@ void main() {
         float shadowFogMask = (1.0 - clamp(shadowVisibility, 0.0, 1.0)) * sceneMask;
         fogFactor *= mix(1.0, 0.72, shadowFogMask);
         vec3 skyFogColor = getSkyFogColor(worldDir, color, worldTime, rainStrength);
+        // Haze in front of terrain catches half of the glow; sky and clouds get it in full below.
+        skyFogColor = (skyFogColor * stormSkyLight + stormSkyGlow * 0.5 * (1.0 - stormSkyMask)) / stormLight;
         float shadowAwareFogPull = mix(FOG_AMBIENT_PULL, 0.82, shadowFogMask);
         vec3 ambientFogColor = getAmbientFogColor(skyFogColor, color, shadowAwareFogPull);
         color = applyFog(color, ambientFogColor, fogFactor);
@@ -252,6 +289,31 @@ void main() {
         float underwaterDistance = depth < 1.0 ? length(viewPos) : far;
         color = applyUnderwaterFog(color, underwaterDistance, fogColor, underwaterLight);
     }
+
+    // Storm light: dark terrain and sky, brighter toward the sun. Torch-lit surfaces and lava are kept.
+    color = mix(applyStormDesaturation(color, rainStrength, thunderStrength), color, stormKeep);
+    color = color * stormLight + stormSkyGlow * stormSkyMask;
+
+    // Storm fog fades to the sky behind it. Unlike the land fog above, its color ignores the scene brightness,
+    // because matching each pixel kept the terrain texture and made the fog almost invisible.
+    if (depth < 1.0 && isEyeInWater == 0) {
+        float stormFogWeather = getStormFogWeather(rainStrength, thunderStrength, float(eyeBrightnessSmooth.y) / 240.0);
+        vec3 stormFogColor = getSkyBaseColor(worldDir, worldTime, rainStrength) * stormSkyLight + stormSkyGlow;
+        color = applyFog(color, stormFogColor, getStormFogFactor(length(viewPos), stormFogWeather));
+    }
+
+    // Rain and snow sit in front of the fog. Streaks take half of the storm dimming to stay readable on a dark sky.
+    vec4 weatherSample = texture2D(colortex7, texCoord);
+    color = color * (1.0 - weatherSample.a) + weatherSample.rgb * mix(1.0, getStormSceneLight(0.0, stormAmount), 0.5);
+
+    // The wide bloom comes after fog so lamps glow through it. The halo part is soft-capped and only fills
+    // dark pixels, which keeps snow fields and lava seas from washing out the screen.
+    vec3 wideBloom = getWideBloom(colortex1, texCoord, vec2(viewWidth, viewHeight));
+    float wideBloomPeak = max(max(wideBloom.r, wideBloom.g), wideBloom.b);
+    float eyeDaylight = skyDayMask(worldTime) * (1.0 - clamp(thunderStrength, 0.0, 1.0)) * clamp(float(eyeBrightnessSmooth.y) / 240.0, 0.0, 1.0);
+    float haloAmount = BLOOM_HALO_STRENGTH * mix(1.0, BLOOM_HALO_DAYLIGHT, eyeDaylight) * (1.0 - smoothstep(0.20, 0.70, getLuminance(color)));
+    vec3 bloomGlow = wideBloom * BLOOM_WIDE_WEIGHT + wideBloom / (1.0 + 2.0 * wideBloomPeak) * haloAmount;
+    color += bloomGlow * BLOOM_INTENSITY * bloomOnSource * (isEyeInWater == 0 ? 1.0 : 0.4);
 
     // Color grading
     color = adjustExposure(color, EXPOSURE);

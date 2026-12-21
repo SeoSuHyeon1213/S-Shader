@@ -4,6 +4,33 @@ All notable changes to this shader pack will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 2026-12-21 - Thunderstorm Light, Sun Glow and Water SSR Self-Hits
+
+### Added
+
+- `THUNDER_BRIGHTNESS` (0.3-1.0, default 0.5): darkens thunderstorms using the Iris/Oculus `thunderStrength` uniform (`lib/storm.glsl`). At the default the sky keeps about 70% toward the sun and 36% opposite it, terrain 50% (up to 65% on sunlit faces). Block-lit surfaces and lava keep their brightness, and nights get 35% of the effect.
+- `STORM_SUN_GLOW` (0-3, default 1.0): a sun glow behind rain and storm clouds, shared by sky, distant haze and water reflections. Plain rain shows 35% of it; there is no sun disc and no moon glow.
+- `STORM_FOG_DENSITY` (0-4, default 1.0): distance fog for storms, about 24% at 20 blocks, 43% at 40 and 75% at 100 in a thunderstorm; plain rain uses 40% of the density. It fades to the storm sky color behind it, independent of terrain brightness, and fades out without sky light at the eye. Clear weather is unchanged.
+- `gbuffers_weather` with `RAIN_STREAK_OPACITY` (0-1, default 0.4): thin gray rain instead of wide saturated blue streaks. Rain and snow go to `colortex7` and are composited after fog, so terrain fog and shadows no longer tint them.
+- `STORM_DESATURATION` (0-1, default 0.5): drains color from naturally lit surfaces in storms, removing the blue-purple cast first. Plain rain uses 35%.
+- `BLOOM_HALO_STRENGTH` (0-3, default 1.0): wide bloom from three mip levels of `colortex1` (12 extra samples in `final`), added after fog, with a soft-capped halo on dark pixels.
+
+### Changed
+
+- Balanced bloom per light source: torches, lanterns, lamps, froglights, candles, fire and similar blocks (`block.properties` 11002, 11010-11012) skip `BLOOM_THRESHOLD` and are normalized to the same luminance, with small flames boosted 2x. Lava bloom, its extra halo and its surface emission were lowered to match, and light sources keep only 30% of the bloom on their own texture.
+- Held light sources follow the same emission rules as installed ones (`lib/emission.glsl`): sea lanterns, glowstone, lanterns and similar items now glow, keep their own color instead of the torch tint, and keep their texture visible under the bloom.
+- Default `BLOOM_INTENSITY` 0.16 -> 1.0. Bright surfaces that are not light sources use 40% of it, and the sharp bloom has 60% of the old weight next to the new wide part.
+
+### Fixed
+
+- Entities show the vanilla overlay again: the red hurt flash and the white creeper/TNT flash. `gbuffers_entities` never applied `entityColor`.
+- White bands on the water at both screen sides. SSR rays hit the water surface they started on, so water mirrored its own blue except in the 8% screen-edge fade, where the bright sky reflection showed. Hits must now lie above the reflecting surface, and rays that ripples tilt below the water are mirrored back up.
+- The SSR binary refinement searched away from the crossing point; it now converges on it.
+
+### Test Notes
+
+- `final` compiles and links on an RTX 3060 Ti (NVIDIA 621.47). Not yet checked in game. Water now shows the sky reflection across the whole surface in all weather, so it can look brighter at grazing angles than before.
+
 ## 2026-11-22 - Wider Option Ranges and Render-Distance Shadow Range
 
 ### Added

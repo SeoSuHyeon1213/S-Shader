@@ -75,6 +75,11 @@ S-Shader는 Iris/NeOculus 환경을 목표로 제작 중인 Minecraft 셰이더�
 - `TORCH_LIGHT_INTENSITY`: 손 광원의 lightmap 레벨 배율. 기본값 `1.0`에서 설치광과 같은 lightmap 응답을 사용하며, `0.0`이면 손 광원만 끕니다. 설치된 횃불의 밝기는 바꾸지 않습니다.
 - `LAVA_EMISSION_INTENSITY`: 용암 자체 발광과 전용 bloom 강도, 기본값 `1.0`
 - `CONTACT_SHADOW_INTENSITY`
+- `THUNDER_BRIGHTNESS`: 뇌우 때 남는 자연광 밝기, `0.3`~`1.0`, 기본값 `0.5`. `1.0`이면 일반 비와 같습니다. 기본값에서 하늘은 태양 쪽 약 70%, 반대쪽 약 36%, 지형은 50%(태양을 향한 면은 최대 65%)로 어두워집니다. 횃불 등 블록광이 비추는 면과 용암은 유지하고, 밤에는 효과를 35%로 줄입니다. 로더의 `thunderStrength` uniform이 필요합니다.
+- `STORM_SUN_GLOW`: 비구름 뒤로 번지는 태양빛 세기, `0.0`(끔)~`3.0`, 기본값 `1.0`. 하늘·먼 안개·물 반사에 함께 나타나며, 일반 비에서는 35%만 적용합니다. 낮에만 보입니다.
+- `STORM_FOG_DENSITY`: 비·뇌우 안개 농도, `0.0`(끔)~`4.0`, 기본값 `1.0`. 뇌우에서 20블록 약 24%, 40블록 약 43%, 100블록 약 75%가 그 방향의 하늘색으로 묻히고, 일반 비는 농도의 40%만 씁니다. 하늘빛이 닿지 않는 동굴과 물속에서는 적용하지 않습니다.
+- `STORM_DESATURATION`: 비·뇌우 때 자연광 표면의 색을 빼는 정도, `0.0`(끔)~`1.0`, 기본값 `0.5`. 푸른·보랏빛 치우침을 먼저 줄입니다. 일반 비는 35%만 적용하고, 횃불이 비추는 면과 용암은 제외합니다.
+- `RAIN_STREAK_OPACITY`: 빗줄기 진하기, `0.0`~`1.0`, 기본값 `0.4`. 눈에는 적용하지 않습니다. 빗줄기 폭은 바닐라 `rain.png`의 가로 64칸을 기준으로 줄이므로 고해상도 비 텍스처에서는 모양이 다를 수 있습니다.
 - `RAIN_REFLECTION_INTENSITY`
 - `WATER_REFRACTION`: `1`(기본값) = 물 밖에서 볼 때 굴절된 바닥과 색별 흡수로 물을 계산, `0` = 이전의 수심별 alpha 합성
 - `WATER_CLARITY`: 물 맑기, `0.25`~`6.0`, 기본값 `1.0`. 클수록 빛이 더 깊이 들어가 바닥이 멀리까지 보입니다.
@@ -82,7 +87,8 @@ S-Shader는 Iris/NeOculus 환경을 목표로 제작 중인 Minecraft 셰이더�
 - `UNDERWATER_FOG_DENSITY`: 물속 시점의 안개 농도, `0.0`~`6.0`(`0.0`이면 끔), 기본값 `1.0`. `WATER_CLARITY`도 물속 가시거리에 함께 적용됩니다.
 - `WATER_WAVE_STRENGTH`: 물결 노멀 세기, `0.0`~`4.0`, 기본값 `1.0`. 비가 오면 최대 1.5배까지 강해집니다.
 - `WATER_REFLECTION_INTENSITY`: 물 반사 강도의 기준값, 기본값 `0.6`. 수심에 따라 배율이 적용되며, 최종 반사율은 Schlick Fresnel(수직으로 내려다보면 2%, 비스듬할수록 증가)과 수면 방향의 감쇠를 거칩니다. 기본값에서 깊은 물을 아주 비스듬히 보면 거의 완전히 반사합니다. [Shallow / Deep Water](#shallow--deep-water) 참고
-- `BLOOM_INTENSITY`: 빛 번짐 강도, `0.0`~`5.0`, 기본값 `0.16` 유지. 큰 값은 태양·횃불·용암 번짐과 하이라이트 과노출을 강화합니다. 번짐 반경이 아니라 합성 강도입니다.
+- `BLOOM_INTENSITY`: 빛 번짐 강도, `0.0`~`5.0`, 기본값 `1.0`. 횃불·랜턴·발광석·바다 랜턴·용암 등 등록된 광원은 `BLOOM_THRESHOLD`와 관계없이 비슷한 밝기로 번집니다. 등록되지 않은 밝은 표면(눈 등)은 임계값을 넘을 때만 40% 세기로 번집니다. 광원 목록은 `block.properties`의 11002·11010~11012입니다.
+- `BLOOM_HALO_STRENGTH`: 어두운 배경의 광원 주변에 더하는 넓은 빛무리, `0.0`~`3.0`, 기본값 `1.0`. 맑은 낮의 야외에서는 30%로 줄입니다. `BLOOM_INTENSITY`가 `0.0`이면 함께 꺼집니다.
 - `BLOOM_THRESHOLD`
 - `FOG_DENSITY`
 - `FOG_START`
@@ -101,17 +107,18 @@ S-Shader는 Iris/NeOculus 환경을 목표로 제작 중인 Minecraft 셰이더�
 - `colortex3.a`: valid normal mask
 - `colortex4.rgb`: composite에서 composite1로 넘기는 용암 halo 가로 blur 중간값
 - `colortex6.rgb`: `deferred` 패스가 물을 그리기 전에 복사한 불투명 장면. 물 굴절에 사용합니다.
-- `colortex5.rgb/a`: 태양 그림자에서 분리할 설치·손 블록광 / 설치 횃불 발광부 마스크. 손은 alpha -1−발광 마스크로 구분합니다(-1은 비발광, -2는 완전 발광).
+- `colortex7.rgb/a`: `gbuffers_weather`가 그린 비·눈의 색과 덮임 정도. final이 안개를 적용한 뒤 합성합니다.
+- `colortex5.rgb/a`: 태양 그림자에서 분리할 설치·손 블록광 / 설치 광원의 발광 세기(램프·불 0~1, 작은 불꽃 0~2). 손은 alpha -1−발광 마스크로 구분합니다(-1은 비발광, -2는 완전 발광).
 
 bloom은 `composite`에서 가로, `composite1`에서 세로로 나눠 blur합니다. 5×5 bloom·3×3 용암 halo를 유지하며, 횃불 마스크를 포함한 bloom 관련 텍스처 읽기는 픽셀당 29회입니다.
 
-버퍼 형식(`colortex0` RGBA8, `colortex1` RGBA16F, `colortex2` RGBA8, `colortex3` RGBA16F, `colortex4` RGBA16F, `colortex5` RGBA16F, `colortex6` RGBA8)은 `composite.fsh`의 블록 주석 안에 로더 지시문으로 선언합니다. `shaders.properties`의 `colortexNFormat` 키는 로더가 읽지 않으므로 사용하지 않습니다.
+버퍼 형식(`colortex0` RGBA8, `colortex1` RGBA16F, `colortex2` RGBA8, `colortex3` RGBA16F, `colortex4` RGBA16F, `colortex5` RGBA16F, `colortex6` RGBA8, `colortex7` RGBA8)은 `composite.fsh`의 블록 주석 안에 로더 지시문으로 선언합니다. `shaders.properties`의 `colortexNFormat` 키는 로더가 읽지 않으므로 사용하지 않습니다.
 
 ### 횃불 조명
 
 지형 lightmap의 블록광 성분을 따로 보존해 태양·달 그림자와 form/mood 조명 때문에 횃불 주변이 과도하게 어두워지지 않도록 합니다. 바닐라의 밝기 분포와 거리 감쇠를 기준으로 하며, 최종 색 보정·안개·비 효과 때문에 바닐라 화면과 완전히 같은 밝기를 보장하지는 않습니다. lightmap은 광원 종류를 구분하지 않아 다른 발광 블록의 주변 조명에도 적용됩니다. 별도의 횃불 그림자나 광선 추적은 추가하지 않습니다.
 
-설치된 일반 횃불·벽 횃불의 밝은 머리 부분에는 낮은 강도의 bloom을 적용합니다. 손에 든 일반 횃불의 밝은 머리와 용암 양동이의 주황색 내용물에도 bloom을 적용합니다. `item.properties`와 Iris의 [현재 렌더링 아이템 식별](https://shaders.properties/current/reference/uniforms/id/)을 사용하므로 반대쪽 손의 일반 아이템이나 피부를 함께 발광시키지 않습니다. 태양의 bloom 임계값은 그대로 유지합니다. `BLOOM_INTENSITY = 0.0`이면 손 아이템을 포함한 번짐만 꺼지고 주변 조명은 유지됩니다. 마스크는 기본 텍스처 색상 기반 근사이므로 리소스팩에서 모양·색상이 바뀌면 조정이 필요할 수 있습니다. 해당 Iris uniform을 제공하지 않는 로더의 손 bloom은 보장하지 않습니다.
+설치된 광원은 텍스처의 밝은 부분만 발광하며, 명도를 같은 기준으로 맞춘 bloom을 적용합니다. 횃불·랜턴처럼 작은 불꽃은 화면 면적이 작아 2배로 보정합니다. 손에 든 횃불·랜턴·바다 랜턴·발광석 등과 용암 양동이의 주황색 내용물에도 같은 발광 기준을 적용합니다. 꺼진 모습으로 표시되는 레드스톤 램프·구리 전구·양초 아이템은 제외합니다. `item.properties`와 Iris의 [현재 렌더링 아이템 식별](https://shaders.properties/current/reference/uniforms/id/)을 사용하므로 반대쪽 손의 일반 아이템이나 피부를 함께 발광시키지 않습니다. 태양의 bloom 임계값은 그대로 유지합니다. `BLOOM_INTENSITY = 0.0`이면 손 아이템을 포함한 번짐만 꺼지고 주변 조명은 유지됩니다. 마스크는 기본 텍스처 색상 기반 근사이므로 리소스팩에서 모양·색상이 바뀌면 조정이 필요할 수 있습니다. 해당 Iris uniform을 제공하지 않는 로더의 손 bloom은 보장하지 않습니다.
 
 손 광원은 화면 위 주황색 가산 대신 `lib/local_light.glsl`에서 설치광과 동일한 lightmap을 읽어 텍스처를 밝힙니다. 광원 레벨에서 월드 축 방향의 거리 합을 빼 감쇠하며, 설치광과 손 광원 중 높은 레벨을 사용해 중첩 과노출을 막습니다. 양손도 더 밝은 광원 하나의 레벨을 사용합니다. 이전 손 패스의 0.80배 감광과 별도 주황색 가산·깜박임은 제거했습니다. 손·엔티티·반투명 표면도 같은 조명을 사용하며 지정한 발광부 외에는 손 모델의 bloom 제외를 유지합니다. 손 bloom은 RGB 조명 계산을 바꾸거나 추가 버퍼·blur 탭을 늘리지 않습니다.
 
@@ -185,7 +192,7 @@ bloom은 `composite`에서 가로, `composite1`에서 세로로 나눠 blur합�
 - sky/Fresnel/roughness/flow 기반 안정 물 반사
 - 수평 물 전용 low-cost mirrored screen fallback (현재 화면을 뒤집어 읽는 근사이며, 반사 장면을 별도로 렌더링하는 planar reflection이 아님)
 - `WATER_REFLECTION_MODE = 1`에서 안정 반사 대신 water SSR 사용, 실패 시 하늘 반사색으로 대체
-- 24-step SSR ray march(첫 보폭 0.3블록, 매 단계 1.18배로 늘려 약 85블록까지 탐색, 보폭에 비례한 hit 두께)와 6-step binary refinement
+- 24-step SSR ray march(첫 보폭 0.3블록, 매 단계 1.18배로 늘려 약 85블록까지 탐색, 보폭에 비례한 hit 두께)와 6-step binary refinement. 반사를 계산하는 수면보다 0.05블록 넘게 높은 장면만 반사 대상으로 인정해 수면이 자신을 반사하지 않게 함
 - 실제 해·달 방향(`shadowModelView`)의 물결 반짝임. 그림자 안·비 올 때·광원이 지평선 근처일 때 줄어들고 달빛은 0.42배
 - 9-tap roughness blur 기반 SSR reflection filtering
 - 물 표면과 depthtex1 불투명 바닥의 world-space 높이 차이에 기반한 수심별 alpha/반사/색 흡수

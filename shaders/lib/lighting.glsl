@@ -54,7 +54,7 @@ vec3 applyLavaEmission(vec3 color, vec3 surfaceColor, float lavaMask, float inte
     if (mask <= 0.001 || intensity <= 0.0) return color;
 
     float hotCore = smoothstep(0.20, 0.85, getLuminance(surfaceColor));
-    vec3 emission = surfaceColor * (1.0 + intensity * (0.50 + hotCore * 0.60));
+    vec3 emission = surfaceColor * (1.0 + intensity * (0.25 + hotCore * 0.35));
     emission += mix(LAVA_LIGHT_COLOR, LAVA_EDGE_COLOR, hotCore) * intensity * 0.08;
     // Restore emission after weather/shadow shading, before fog and tonemapping.
     return mix(color, max(color, emission), mask);

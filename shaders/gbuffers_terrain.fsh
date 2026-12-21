@@ -7,13 +7,15 @@ varying vec2 texCoord;
 varying vec2 lmCoord;
 varying vec4 glColor;
 varying float isLava;
-varying float isTorch;
+varying float emissionGain;
+varying float emissionByLuma;
 varying float wetMaskBase;
 varying float wallMaskBase;
 varying vec3 worldNormalOut;
 varying vec3 viewPositionOut;
 
 #include "/lib/local_light.glsl"
+#include "/lib/emission.glsl"
 
 /* DRAWBUFFERS:0235 */
 
@@ -22,16 +24,16 @@ void main() {
     vec4 albedo = textureSample * glColor;
     if (albedo.a < 0.1) discard;
 
-    // Only the bright torch head emits; the wooden handle keeps normal lighting.
+    // Only the bright part of a light source emits; torch handles, lamp frames and logs keep normal lighting.
     vec3 texel = textureSample.rgb;
-    float torchFlame = isTorch * smoothstep(0.55, 0.85, max(texel.r, texel.g));
+    float emission = min(emissionGain, 1.0) * mix(getFlameShape(texel), getLampShape(texel), emissionByLuma);
     vec2 effectiveLmCoord = getLocalLightmapCoord(lmCoord, viewPositionOut);
     vec3 lightColor = texture2D(lightmap, effectiveLmCoord).rgb;
     vec3 blockLight = getLocalBlockLight(effectiveLmCoord);
-    vec3 litColor = albedo.rgb * mix(lightColor, vec3(1.0), max(isLava, torchFlame));
+    vec3 litColor = albedo.rgb * mix(lightColor, vec3(1.0), max(isLava, emission));
     // Separate the vanilla block-light component before sunlight shadows are applied.
     vec3 localLight = min(litColor, albedo.rgb * blockLight);
-    localLight = mix(localLight, litColor, torchFlame) * (1.0 - isLava);
+    localLight = mix(localLight, litColor, emission) * (1.0 - isLava);
     albedo.rgb = litColor;
 
     // Keep the scene color buffer opaque. Some Iris/composite paths can treat
@@ -45,5 +47,5 @@ void main() {
 
     vec3 encodedNormal = normalize(worldNormalOut) * 0.5 + 0.5;
     gl_FragData[2] = vec4(encodedNormal, 1.0);
-    gl_FragData[3] = vec4(localLight, torchFlame);
+    gl_FragData[3] = vec4(localLight, emission * emissionGain);
 }

@@ -20,9 +20,12 @@ void main() {
     if (albedo.a < 0.10) discard;
 
     vec2 effectiveLmCoord = getLocalLightmapCoord(lmCoord, viewPositionOut);
-    vec3 localLight = albedo.rgb * getLocalBlockLight(effectiveLmCoord);
-    albedo.rgb *= texture2D(lightmap, effectiveLmCoord).rgb;
-    localLight = min(localLight, albedo.rgb);
+    // Emissive texels ignore the lightmap and count fully as local light, like installed light sources.
+    float heldEmission = getHeldBloomMask(textureSample.rgb);
+    vec3 litColor = albedo.rgb * mix(texture2D(lightmap, effectiveLmCoord).rgb, vec3(1.0), heldEmission);
+    vec3 localLight = min(albedo.rgb * getLocalBlockLight(effectiveLmCoord), litColor);
+    localLight = mix(localLight, litColor, heldEmission);
+    albedo.rgb = litColor;
 
     // Held items and hands must stay opaque in the scene color buffer.
     gl_FragData[0] = vec4(albedo.rgb, 1.0);
@@ -32,5 +35,5 @@ void main() {
 
     vec3 encodedNormal = normalize(worldNormalOut) * 0.5 + 0.5;
     gl_FragData[2] = vec4(encodedNormal, 1.0);
-    gl_FragData[3] = vec4(localLight, -1.0 - getHeldBloomMask(textureSample.rgb));
+    gl_FragData[3] = vec4(localLight, -1.0 - heldEmission);
 }

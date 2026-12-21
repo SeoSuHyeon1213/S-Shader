@@ -13,13 +13,18 @@ varying vec2 texCoord;
 varying vec2 lmCoord;
 varying vec4 glColor;
 varying float isLava;
-varying float isTorch;
+varying float emissionGain;   // 0 = not a light source, 1 = lamp or fire, 2 = small flame
+varying float emissionByLuma; // 1 = lamp texture, 0 = colored flame
 varying float wetMaskBase;
 varying float wallMaskBase;
 varying vec3 worldNormalOut;
 varying vec3 viewPositionOut;
 
 const float LAVA_BLOCK_ID = 11000.0;
+const float TORCH_BLOCK_ID = 11002.0;
+const float SMALL_FLAME_ID = 11010.0;
+const float LAMP_ID = 11011.0;
+const float FIRE_ID = 11012.0;
 const float WET_STONE_ID = 11100.0;
 const float WET_SOIL_ID = 11101.0;
 const float WET_WOOD_ID = 11102.0;
@@ -77,7 +82,9 @@ void main() {
     lmCoord = (gl_TextureMatrix[1] * gl_MultiTexCoord1).xy;
     glColor = gl_Color;
     isLava = float(abs(mc_Entity.x - LAVA_BLOCK_ID) < 0.5);
-    isTorch = float(abs(mc_Entity.x - 11002.0) < 0.5);
+    emissionByLuma = isBlockMaterial(mc_Entity.x, LAMP_ID);
+    emissionGain = 2.0 * max(isBlockMaterial(mc_Entity.x, TORCH_BLOCK_ID), isBlockMaterial(mc_Entity.x, SMALL_FLAME_ID))
+                 + max(emissionByLuma, isBlockMaterial(mc_Entity.x, FIRE_ID));
 
     vec3 viewNormal = normalize(gl_NormalMatrix * gl_Normal);
     vec3 worldNormal = normalize((gbufferModelViewInverse * vec4(viewNormal, 0.0)).xyz);
